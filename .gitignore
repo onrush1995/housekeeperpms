@@ -1,0 +1,4 @@
+node_modules/
+# Report PDFs contain guest names: never commit them
+*.pdf
+*.PDF

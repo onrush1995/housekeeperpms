@@ -1,0 +1,12 @@
+{
+  "name": "housekeeping-room-board",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Housekeeping room board that reads the Clock PMS+ housekeeping report PDF in the browser",
+  "scripts": {
+    "test-parser": "node tests/parser-test.js"
+  },
+  "devDependencies": {
+    "pdfjs-dist": "3.11.174"
+  }
+}

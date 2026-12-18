@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Housekeeping Room Board</title>
+<meta name="claude:search" content="Landing page for the Housekeeping Room Board, a browser tool that reads the Clock PMS+ housekeeping report PDF, works out the day's cleaning and shares floors between housekeepers. Black editorial design with a very large white headline ending in a red full stop, small grey notes, thin rules and yellow arrows; explains how it works, features, cleaning rules and common questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+/* day/night: apply a saved choice before the page draws */
+(()=>{let m=null;try{m=localStorage.getItem('hk-theme')}catch(e){}if(m!=='light'&&m!=='dark')m='dark';const r=document.documentElement;r.dataset.theme=m;r.style.setProperty('color-scheme',m,'important')})();
+</script>
+<style>
+.dn{all:unset;box-sizing:border-box;cursor:pointer;flex:none;position:relative;width:60px;height:32px;border-radius:99px;
+ background:color-mix(in srgb,currentColor 14%,transparent);border:1px solid color-mix(in srgb,currentColor 28%,transparent);transition:background-color .3s,border-color .3s}
+.dn:hover{background:color-mix(in srgb,currentColor 22%,transparent)}
+.dn:focus-visible{outline:2px solid #f5b800;outline-offset:2px}
+.dn .k{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#f5b800;color:#1f2b38;display:grid;place-items:center;box-shadow:0 1px 3px #0004;transition:transform .55s cubic-bezier(.34,1.45,.64,1),background-color .5s ease,box-shadow .5s ease}
+.dn svg{position:absolute;transition:opacity .35s ease,transform .55s cubic-bezier(.34,1.45,.64,1)}
+.dn .moon{opacity:0;transform:rotate(-90deg) scale(.5)}
+.dn[aria-pressed=true] .k{transform:translateX(28px);background:#dfe6ef}
+.dn[aria-pressed=true] .sun{opacity:0;transform:rotate(90deg) scale(.5)}
+.dn[aria-pressed=true] .moon{opacity:1;transform:none}
+.dn .stars{position:absolute;inset:0;pointer-events:none}
+.dn .stars i{position:absolute;width:3px;height:3px;border-radius:50%;background:currentColor;opacity:0;transform:scale(.3);transition:opacity .4s ease .15s,transform .5s cubic-bezier(.34,1.45,.64,1) .15s}
+.dn .stars i:nth-child(1){left:11px;top:9px}.dn .stars i:nth-child(2){left:18px;top:18px;width:2px;height:2px}.dn .stars i:nth-child(3){left:8px;top:20px;width:2px;height:2px}
+.dn[aria-pressed=true] .stars i{opacity:.75;transform:none}
+.dn[aria-pressed=true] .k{box-shadow:0 0 0 3px #dfe6ef22,0 1px 3px #0005}
+.dn:active .k{width:28px}.dn[aria-pressed=true]:active .k{transform:translateX(24px)}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-new(root){z-index:2}::view-transition-old(root){z-index:1}
+:root.tt,:root.tt *{transition:background-color .6s cubic-bezier(.4,0,.2,1),color .6s cubic-bezier(.4,0,.2,1),border-color .6s cubic-bezier(.4,0,.2,1),fill .6s cubic-bezier(.4,0,.2,1)!important}
+@media (prefers-reduced-motion:reduce){.dn .k,.dn svg{transition:none}:root.tt,:root.tt *{transition:none!important}}
+.top .nav .dn{margin-left:4px}
+@media(max-width:600px){.top .nav{flex-wrap:nowrap}.top .nav nav,.top .nav>.btn{display:none}.top .nav .dn{margin-left:auto}}
+</style>
+<style>
+/* Editorial landing page, same design as the board: black page, huge white type, red full stop, small grey notes, thin rules, yellow arrows.
+   Night (black) is the default; the day/night switch gives the same layout in white. */
+:root{color-scheme:dark;--bg:#080808;--ink:#fff;--mute:#9a9899;--line:#221f20;--head:#131111;--soft:#2b2929;--red:#dd4e2c;--y:#f7d150;--green:#70c78c;--hatch:repeating-linear-gradient(135deg,#1c1a1b 0 3px,#2c2a2b 3px 6px);--f:"Helvetica Neue",Helvetica,Inter,Arial,sans-serif}
+:root[data-theme=light]{color-scheme:light!important;--bg:#fff;--ink:#0b0b0b;--mute:#6b6969;--line:#e9e7e7;--head:#f6f5f5;--soft:#dddada;--red:#d4461f;--y:#c99a12;--green:#3f9e63;--hatch:repeating-linear-gradient(135deg,#f1efef 0 3px,#e3e0e0 3px 6px)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 var(--f);overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--y);outline-offset:3px}
+.w{max-width:1440px;margin:0 auto;padding:0 max(2.2vw,16px)}
+.mute{color:var(--mute)}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 24px;border:1px solid var(--ink);border-radius:999px;color:var(--ink);text-decoration:none;font-weight:500;font-size:15px;transition:background-color .2s,color .2s,border-color .2s,transform .2s}
+.btn:hover{background:var(--ink);color:var(--bg);transform:translateY(-1px)}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn.pri:hover{background:var(--red);border-color:var(--red);color:#fff}
+.sec{margin:0 0 26px;font-size:17px}
+.sec i{font-style:normal;color:var(--y);display:inline-block;margin-left:4px;transition:transform .3s cubic-bezier(.2,.7,.2,1)}
+section:hover .sec i{transform:translateY(3px)}
+section{padding:clamp(64px,11vh,120px) 0 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+.top{border-bottom:1px solid var(--line)}
+.top .w{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px 32px;align-items:center;padding-top:22px;padding-bottom:20px;font-size:13.5px;line-height:1.5}
+.top .mute b{color:var(--ink);font-weight:500}
+.top nav a{color:var(--ink);text-decoration:none;border-bottom:1px solid transparent;transition:border-color .2s}
+.top nav a:hover{border-bottom-color:var(--ink)}
+.top .end{display:flex;align-items:center;gap:14px;justify-self:end}
+.top .btn{min-height:42px;padding:0 18px;font-size:14px}
+.dn{color:var(--ink)}
+@media(max-width:980px){.top .w{grid-template-columns:minmax(0,1fr) auto}.top .w>.c2,.top .w>.c3{grid-column:1}.top .end{grid-row:1;grid-column:2}}
+@media(max-width:560px){.top .w>.c3{display:none}.top .btn{display:none}}
+</style>
+<header class="top">
+  <div class="w">
+    <p class="mute" style="margin:0"><b>GreenStar Oulu</b><br>Housekeeping Room Board</p>
+    <p class="mute c2" style="margin:0">Made for the housekeeping team —<br><b>reads reports exported from Clock PMS+</b></p>
+    <nav class="mute c3" aria-label="Sections">Read about <a href="#how">how it works</a>, <a href="#features">features</a>,<br><a href="#rules">cleaning rules</a> and <a href="#faq">questions</a></nav>
+    <div class="end"><button type="button" class="dn" id="dn" aria-pressed="false" aria-label="Night mode" title="Night mode"><span class="stars" aria-hidden="true"><i></i><i></i><i></i></span><span class="k" aria-hidden="true"><svg class="sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><svg class="moon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5 8.6 8.6 0 1 0 20.5 14.6Z"/></svg></span></button><a class="btn pri" href="app.html">Open the board ↗</a></div>
+  </div>
+</header>
+
+<style>
+.hero{padding:clamp(56px,12vh,150px) 0 0}
+.hero h1{margin:0;font-size:clamp(54px,10.5vw,168px);font-weight:700;line-height:.97;letter-spacing:-.045em}
+.hero h1 i{font-style:normal;color:var(--red)}
+.intro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 56px;margin-top:clamp(44px,7vh,80px);padding-top:clamp(36px,5vh,56px);border-top:1px solid var(--line)}
+.lead{margin:0;font-size:clamp(22px,2.4vw,31px);line-height:1.25;letter-spacing:-.01em;max-width:19em}
+.note{margin:0;font-size:15px;line-height:1.65;color:var(--mute);max-width:34em}
+.note b{color:var(--ink);font-weight:500}
+.ctas{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+@keyframes up{from{opacity:0;transform:translateY(24px)}}
+.hero h1,.intro{animation:up .9s cubic-bezier(.2,.7,.2,1) both}.intro{animation-delay:.15s}
+@media(max-width:820px){.intro{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main>
+<div class="hero"><div class="w">
+  <h1>From report<br>to floor sheets<i>.</i></h1>
+  <div class="intro">
+    <p class="lead">Upload the morning Clock PMS+ report. The board reads every room, works out today's cleaning and shares the floors between your housekeepers.</p>
+    <div>
+      <p class="note">It prints <b>one clean page per floor</b> and a one-page daily report for the office. Everything runs in your browser; <b>the report is never sent anywhere.</b> Made for GreenStar Oulu.</p>
+      <div class="ctas"><a class="btn pri" href="app.html">Open the board ↗</a><a class="btn" href="#how">See how it works ↓</a></div>
+    </div>
+  </div>
+</div></div>
+
+<style>
+#example{--insp:var(--green);--clean:color-mix(in srgb,var(--green) 48%,var(--bg));--prog:var(--y);--dirty:color-mix(in srgb,var(--ink) 22%,var(--bg))}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line)}
+.figs div{display:grid;gap:6px;padding:22px 20px 26px 0;border-bottom:1px solid var(--line)}
+.figs span,.figs small{font-size:13px;color:var(--mute)}
+.figs b{font-size:clamp(44px,5vw,76px);font-weight:600;letter-spacing:-.04em;line-height:1}
+.figs div:first-child b::after{content:".";color:var(--red)}
+.figs div:nth-child(2) b{color:var(--green)}.figs div:nth-child(3) b{color:var(--red)}
+#example .t{display:flex;gap:2px;height:8px}
+#example .t i{display:block;transition:opacity .2s}
+#example .t .s-insp{background:var(--insp)}#example .t .s-clean{background:var(--clean)}#example .t .s-prog{background:var(--prog)}#example .t .s-dirty{background:var(--dirty)}
+.ex-prog{margin-top:30px}
+.ex-prog .t{height:12px}
+.key{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;font-size:13px;color:var(--mute)}
+.key button{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:99px;background:none;color:var(--mute);font:inherit;cursor:pointer;transition:border-color .2s,color .2s}
+.key button:hover{color:var(--ink);border-color:var(--soft)}
+.key button[aria-pressed=true]{color:var(--ink);border-color:var(--ink)}
+.key button b{font-weight:600;color:var(--ink)}
+.key i{width:10px;height:10px;display:inline-block;border-radius:2px}
+.ex-pri-h{margin:clamp(40px,6vh,60px) 0 0;font-size:15px}.ex-pri-h i{font-style:normal;color:var(--y)}
+.ex-pri{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border-top:1px solid var(--line)}
+.ex-pri li{display:grid;gap:2px;padding:14px 16px 16px 0;border-bottom:1px solid var(--line)}
+.ex-pri b{font-size:26px;font-weight:600;letter-spacing:-.03em}
+.ex-pri span{font-size:13px;color:var(--mute)}
+.st{display:inline-flex;align-items:center;gap:7px;color:var(--ink)!important}
+.st::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--dirty)}
+.st.s-prog::before{background:var(--prog)}
+.fl{list-style:none;margin:clamp(40px,6vh,60px) 0 0;padding:0;border-top:1px solid var(--line)}
+.fl>li{border-bottom:1px solid var(--line)}
+.fl summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:170px minmax(0,1fr) 92px 14px;align-items:center;gap:4px 20px;padding:14px 0;transition:background-color .2s}
+.fl summary::-webkit-details-marker{display:none}
+.fl summary:hover{background:var(--head)}
+.fl .n{font-size:19px}.fl .n small{display:block;font-size:13px;color:var(--mute)}
+.fl .bar{display:grid;gap:8px}.fl .bar small{font-size:13px;color:var(--mute)}.fl .bar em{font-style:normal;color:var(--red)}
+.fl summary>b{text-align:right;font-size:26px;font-weight:600;letter-spacing:-.03em}.fl summary>b span{font-weight:400;color:var(--mute)}
+.chev{width:9px;height:9px;border-right:1.5px solid var(--mute);border-bottom:1.5px solid var(--mute);transform:rotate(45deg) translateY(-3px);transition:transform .25s}
+.fl details[open] .chev{transform:rotate(225deg) translateX(-3px)}
+.tiles{list-style:none;margin:0;padding:6px 0 24px 190px;display:flex;flex-wrap:wrap;gap:10px}
+.tl{width:84px;height:54px;display:grid;align-content:center;gap:1px;padding:0 10px;border-radius:6px;transition:opacity .2s}
+.tl b{font-size:15px;font-weight:600}.tl small{font-size:11.5px}
+.tl.s-insp{background:var(--insp);color:#08130c}
+.tl.s-clean{background:var(--clean);color:var(--ink)}
+.tl.s-prog{background:var(--prog);color:#111}
+.tl.s-dirty{background:var(--head);box-shadow:inset 0 0 0 1px var(--soft);color:var(--ink)}.tl.s-dirty small{color:var(--mute)}
+.tl.turn{outline:2px solid var(--red);outline-offset:2px}
+.tl.turn.s-dirty small{color:var(--red)}
+#example[data-hl=insp] .tl:not(.s-insp),#example[data-hl=clean] .tl:not(.s-clean),#example[data-hl=prog] .tl:not(.s-prog),#example[data-hl=dirty] .tl:not(.s-dirty),#example[data-hl=turn] .tl:not(.turn){opacity:.15}
+#example[data-hl=insp] .t i:not(.s-insp),#example[data-hl=clean] .t i:not(.s-clean),#example[data-hl=prog] .t i:not(.s-prog),#example[data-hl=dirty] .t i:not(.s-dirty){opacity:.25}
+.tag{margin:16px 0 0;font-size:13px;color:var(--mute)}
+@media(max-width:820px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.tiles{padding-left:0}}
+@media(max-width:560px){.fl summary{grid-template-columns:minmax(0,1fr) auto 14px}.fl .bar{grid-column:1/-1;grid-row:2}}
+</style>
+<section id="example" aria-labelledby="ex-h"><div class="w">
+  <p class="sec" id="ex-h">A morning on the board <i>↓</i></p>
+  <div class="figs">
+    <div><span>Rooms to clean</span><b>44</b><small>31 departures · 3 linen · 10 dirty</small></div>
+    <div><span>Done</span><b>18</b><small>41% · 6 of them inspected</small></div>
+    <div><span>Turnovers left</span><b>5</b><small>of 7 · clean these first</small></div>
+    <div><span>Still dirty</span><b>21</b><small>5 more in progress</small></div>
+  </div>
+  <div class="ex-prog">
+    <div class="t" role="img" aria-label="44 rooms: 6 inspected, 12 clean, 5 in progress, 21 dirty"><i class="s-insp" style="flex:6"></i><i class="s-clean" style="flex:12"></i><i class="s-prog" style="flex:5"></i><i class="s-dirty" style="flex:21"></i></div>
+    <div class="key" role="group" aria-label="Highlight rooms by status">
+      <button type="button" data-st="insp" aria-pressed="false"><i style="background:var(--insp)"></i>Inspected <b>6</b></button>
+      <button type="button" data-st="clean" aria-pressed="false"><i style="background:var(--clean)"></i>Clean <b>12</b></button>
+      <button type="button" data-st="prog" aria-pressed="false"><i style="background:var(--prog)"></i>In progress <b>5</b></button>
+      <button type="button" data-st="dirty" aria-pressed="false"><i style="background:var(--dirty)"></i>Dirty <b>21</b></button>
+      <button type="button" data-st="turn" aria-pressed="false"><i style="outline:2px solid var(--red);outline-offset:1px;width:8px;height:8px"></i>Turnover <b>7</b></button>
+    </div>
+  </div>
+  <p class="ex-pri-h">Priority rooms: turnovers, clean first <i>↓</i></p>
+  <ul class="ex-pri"><li><b>304</b><span>Floor 3 · Maria</span><span class="st s-prog">In progress</span></li><li><b>415</b><span>Floors 4 and 5 · Bino</span><span class="st s-prog">In progress</span></li><li><b>309</b><span>Floor 3 · Maria</span><span class="st s-dirty">Dirty</span></li><li><b>312</b><span>Floor 3 · Maria</span><span class="st s-dirty">Dirty</span></li><li><b>607</b><span>Floor 6 · Shams + Dilshan</span><span class="st s-dirty">Dirty</span></li></ul>
+  <ul class="fl" aria-label="Work by floor">
+    <li><details><summary><span class="n">Floor 2<small>Kamran</small></span><span class="bar"><span class="t" style="width:60%" aria-hidden="true"><i class="s-insp" style="flex:3"></i><i class="s-clean" style="flex:3"></i><i class="s-prog" style="flex:1"></i><i class="s-dirty" style="flex:2"></i></span><small>7 departures · 1 linen · 1 dirty · No turnovers left</small></span><b>6<span> / 9</span></b><span class="chev" aria-hidden="true"></span></summary>
+      <ul class="tiles" aria-label="Floor 2 rooms"><li class="tl s-insp" data-st="insp" aria-label="Room 201, departure, inspected" title="Room 201, departure, inspected"><b>201</b><small>Inspected</small></li><li class="tl s-clean" data-st="clean" aria-label="Room 202, departure, clean" title="Room 202, departure, clean"><b>202</b><small>Clean</small></li><li class="tl s-clean" data-st="clean" aria-label="Room 203, dirty room, clean" title="Room 203, dirty room, clean"><b>203</b><small>Clean</small></li><li class="tl s-insp" data-st="insp" aria-label="Room 204, departure, inspected" title="Room 204, departure, inspected"><b>204</b><small>Inspected</small></li><li class="tl s-prog" data-st="prog" aria-label="Room 205, departure, in progress" title="Room 205, departure, in progress"><b>205</b><small>In progress</small></li><li class="tl s-dirty" data-st="dirty" aria-label="Room 206, departure, dirty" title="Room 206, departure, dirty"><b>206</b><small>Dirty</small></li><li class="tl s-dirty" data-st="dirty" aria-label="Room 207, linen change, dirty" title="Room 207, linen change, dirty"><b>207</b><small>Dirty</small></li><li class="tl s-insp turn" data-st="insp" aria-label="Room 208, departure, inspected, turnover" title="Room 208, departure, inspected, turnover"><b>208</b><small>Inspected</small></li><li class="tl s-clean" data-st="clean" aria-label="Room 210, departure, clean" title="Room 210, departure, clean"><b>210</b><small>Clean</small></li></ul></details></li>
+    <li><details open><summary><span class="n">Floor 3<small>Maria</small></span><span class="bar"><span class="t" style="width:67%" aria-hidden="true"><i class="s-clean" style="flex:2"></i><i class="s-prog" style="flex:1"></i><i class="s-dirty" style="flex:7"></i></span><small>4 departures · 1 linen · 5 dirty · <em>3 turnovers left</em></small></span><b>2<span> / 10</span></b><span class="chev" aria-hidden="true"></span></summary>
+      <ul class="tiles" aria-label="Floor 3 rooms"><li class="tl s-clean" data-st="clean" aria-label="Room 301, dirty room, clean" title="Room 301, dirty room, clean"><b>301</b><small>Clean</small></li><li class="tl s-clean" data-st="clean" aria-label="Room 302, dirty room, clean" title="Room 302, dirty room, clean"><b>302</b><small>Clean</small></li><li class="tl s-dirty" data-st="dirty" aria-label="Room 303, dirty room, dirty" title="Room 303, dirty room, dirty"><b>303</b><small>Dirty</small></li><li class="tl s-prog turn" data-st="prog" aria-label="Room 304, departure, in progress, turnover" title="Room 304, departure, in progress, turnover"><b>304</b><small>In progress</small></li><li class="tl s-dirty" data-st="dirty" aria-label="Room 305, dirty room, dirty" title="Room 305, dirty room, dirty"><b>305</b><small>Dirty</small></li><li class="tl s-dirty" data-st="dirty" aria-label="Room 306, dirty room, dirty" title="Room 306, dirty room, dirty"><b>306</b><small>Dirty</small></li><li class="tl s-dirty" data-st="dirty" aria-label="Room 307, departure, dirty" title="Room 307, departure, dirty"><b>307</b><small>Dirty</small></li><li class="tl s-dirty" data-st="dirty" aria-label="Room 308, linen change, dirty" title="Room 308, linen change, dirty"><b>308</b><small>Dirty</small></li><li class="tl s-dirty turn" data-st="dirty" aria-label="Room 309, departure, dirty, turnover" title="Room 309, departure, dirty, turnover"><b>309</b><small>Dirty</small></li><li class="tl s-dirty turn" data-st="dirty" aria-label="Room 312, departure, dirty, turnover" title="Room 312, departure, dirty, turnover"><b>312</b><small>Dirty</small></li></ul></details></li>
+    <li><details><summary><span class="n">Floors 4 and 5<small>Bino</small></span><span class="bar"><span class="t" style="width:67%" aria-hidden="true"><i class="s-insp" style="flex:2"></i><i class="s-clean" style="flex:4"></i><i class="s-prog" style="flex:2"></i><i class="s-dirty" style="flex:2"></i></span><small>8 departures · 2 dirty · <em>1 turnover left</em></small></span><b>6<span> / 10</span></b><span class="chev" aria-hidden="true"></span></summary>
+      <ul class="tiles" aria-label="Floors 4 and 5 rooms"><li class="tl s-insp" data-st="insp" aria-label="Room 401, departure, inspected" title="Room 401, departure, inspected"><b>401</b><small>Inspected</small></li><li class="tl s-clean" data-st="clean" aria-label="Room 403, departure, clean" title="Room 403, departure, clean"><b>403</b><small>Clean</small></li><li class="tl s-clean" data-st="clean" aria-label="Room 406, dirty room, clean" title="Room 406, dirty room, clean"><b>406</b><small>Clean</small></li><li class="tl s-insp" data-st="insp" aria-label="Room 410, departure, inspected" title="Room 410, departure, inspected"><b>410</b><small>Inspected</small></li><li class="tl s-dirty" data-st="dirty" aria-label="Room 412, departure, dirty" title="Room 412, departure, dirty"><b>412</b><small>Dirty</small></li><li class="tl s-prog turn" data-st="prog" aria-label="Room 415, departure, in progress, turnover" title="Room 415, departure, in progress, turnover"><b>415</b><small>In progress</small></li><li class="tl s-clean" data-st="clean" aria-label="Room 502, departure, clean" title="Room 502, departure, clean"><b>502</b><small>Clean</small></li><li class="tl s-clean" data-st="clean" aria-label="Room 505, departure, clean" title="Room 505, departure, clean"><b>505</b><small>Clean</small></li><li class="tl s-prog" data-st="prog" aria-label="Room 508, departure, in progress" title="Room 508, departure, in progress"><b>508</b><small>In progress</small></li><li class="tl s-dirty" data-st="dirty" aria-label="Room 511, dirty room, dirty" title="Room 511, dirty room, dirty"><b>511</b><small>Dirty</small></li></ul></details></li>
+    <li><details><summary><span class="n">Floor 6<small>Shams + Dilshan</small></span><span class="bar"><span class="t" style="width:100%" aria-hidden="true"><i class="s-insp" style="flex:1"></i><i class="s-clean" style="flex:3"></i><i class="s-prog" style="flex:1"></i><i class="s-dirty" style="flex:10"></i></span><small>12 departures · 1 linen · 2 dirty · <em>1 turnover left</em></small></span><b>4<span> / 15</span></b><span class="chev" aria-hidden="true"></span></summary>
+      <ul class="tiles" aria-label="Floor 6 rooms"><li class="tl s-insp" data-st="insp" aria-label="Room 601, departure, inspected" title="Room 601, departure, inspected"><b>601</b><small>Inspected</small></li><li class="tl s-dirty" data-st="dirty" aria-label="Room 602, departure, dirty" title="Room 602, departure, dirty"><b>602</b><small>Dirty</small></li><li class="tl s-clean" data-st="clean" aria-label="Room 603, departure, clean" title="Room 603, departure, clean"><b>603</b><small>Clean</small></li><li class="tl s-dirty" data-st="dirty" aria-label="Room 604, departure, dirty" title="Room 604, departure, dirty"><b>604</b><small>Dirty</small></li><li class="tl s-prog" data-st="prog" aria-label="Room 605, departure, in progress" title="Room 605, departure, in progress"><b>605</b><small>In progress</small></li><li class="tl s-dirty" data-st="dirty" aria-label="Room 606, departure, dirty" title="Room 606, departure, dirty"><b>606</b><small>Dirty</small></li><li class="tl s-dirty turn" data-st="dirty" aria-label="Room 607, departure, dirty, turnover" title="Room 607, departure, dirty, turnover"><b>607</b><small>Dirty</small></li><li class="tl s-dirty" data-st="dirty" aria-label="Room 608, departure, dirty" title="Room 608, departure, dirty"><b>608</b><small>Dirty</small></li><li class="tl s-dirty" data-st="dirty" aria-label="Room 609, departure, dirty" title="Room 609, departure, dirty"><b>609</b><small>Dirty</small></li><li class="tl s-dirty" data-st="dirty" aria-label="Room 610, departure, dirty" title="Room 610, departure, dirty"><b>610</b><small>Dirty</small></li><li class="tl s-clean turn" data-st="clean" aria-label="Room 611, departure, clean, turnover" title="Room 611, departure, clean, turnover"><b>611</b><small>Clean</small></li><li class="tl s-dirty" data-st="dirty" aria-label="Room 612, dirty room, dirty" title="Room 612, dirty room, dirty"><b>612</b><small>Dirty</small></li><li class="tl s-dirty" data-st="dirty" aria-label="Room 613, linen change, dirty" title="Room 613, linen change, dirty"><b>613</b><small>Dirty</small></li><li class="tl s-clean" data-st="clean" aria-label="Room 614, dirty room, clean" title="Room 614, dirty room, clean"><b>614</b><small>Clean</small></li><li class="tl s-dirty" data-st="dirty" aria-label="Room 615, departure, dirty" title="Room 615, departure, dirty"><b>615</b><small>Dirty</small></li></ul></details></li>
+  </ul>
+  <p class="tag">Example figures. Open a floor to see its rooms as on the Live monitor; press a status to highlight it.</p>
+</div></section>
+<script>
+(()=>{const ex=document.getElementById('example');if(!ex)return;const bs=[...ex.querySelectorAll('.key button')];
+ bs.forEach(b=>b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';bs.forEach(x=>x.setAttribute('aria-pressed','false'));
+  if(on){b.setAttribute('aria-pressed','true');ex.dataset.hl=b.dataset.st;ex.querySelectorAll('.fl details').forEach(d=>d.open=true)}else delete ex.dataset.hl}))})();
+</script>
+
+<style>
+.steps{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.steps li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 56px;padding:26px 0;border-bottom:1px solid var(--line)}
+.steps h3{margin:0;font-size:clamp(22px,2.3vw,30px);font-weight:400;letter-spacing:-.01em;line-height:1.2}
+.steps p{margin:0;font-size:15px;color:var(--mute);max-width:36em}
+.steps p em{font-style:normal;color:var(--ink)}
+@media(max-width:820px){.steps li{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="how" aria-labelledby="how-h"><div class="w">
+  <p class="sec" id="how-h">How it works <i>↓</i></p>
+  <ol class="steps">
+    <li><h3>Upload the report</h3><p>In Clock PMS+, print the housekeeping report to PDF. On the board press <em>Upload Clock PMS+ report</em> and choose that file.</p></li>
+    <li><h3>Check the totals</h3><p>The board reads every room and compares its count with the totals at the end of the report. A tick means every room was read.</p></li>
+    <li><h3>Give out the floors</h3><p>In <em>Housekeepers</em>, give each floor one or two housekeepers, or press <em>Auto-assign floors</em> for an even share.</p></li>
+    <li><h3>Print and follow up</h3><p>Download the one-page daily report or the floor sheets. During the shift, mark rooms In progress, Done or Inspected and watch the dashboard.</p></li>
+  </ol>
+</div></section>
+
+<style>
+.fg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 40px}
+.fg div{padding:24px 0 30px;border-top:1px solid var(--line);transition:border-color .3s}
+.fg div:hover{border-top-color:var(--ink)}
+.fg h3{margin:0 0 10px;font-size:21px;font-weight:500;letter-spacing:-.01em}
+.fg div:hover h3::after{content:".";color:var(--red)}
+.fg p{margin:0;font-size:15px;color:var(--mute)}
+@media(max-width:900px){.fg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.fg{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="features" aria-labelledby="ft-h"><div class="w">
+  <p class="sec" id="ft-h">Everything the morning briefing needs <i>↓</i></p>
+  <div class="fg">
+    <div><h3>Dashboard</h3><p>Rooms to clean, progress, work by floor, each housekeeper's progress and the open priority rooms at a glance.</p></div>
+    <div><h3>Housekeeping report</h3><p>The Clock PMS+ report as a live table, with booking comments, filters, grouping, sorting and room totals.</p></div>
+    <div><h3>Live monitor</h3><p>Every room as a tile per floor, marked by status: dirty, in progress, clean or inspected.</p></div>
+    <div><h3>Floors, not rooms</h3><p>Housekeepers take whole floors. Two can share a busy floor. Auto-assign evens out the work and warns over 13 rooms.</p></div>
+    <div><h3>Printable PDFs</h3><p>A one-page daily report for the office, and a full report with one page per floor: every room, tick boxes and sign-off lines.</p></div>
+    <div><h3>Private by design</h3><p>The PDF is read inside your browser. Guest names stay on your computer; the website itself holds no guest data.</p></div>
+  </div>
+</div></section>
+
+<style>
+.rules{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.rules li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 56px;padding:20px 0;border-bottom:1px solid var(--line)}
+.rules .c{font-size:19px;display:flex;align-items:baseline;gap:12px}
+.rules .c i{width:10px;height:10px;flex:none;display:inline-block;transform:translateY(-2px)}
+.rules p{margin:0;font-size:15px;color:var(--mute)}.rules p b{color:var(--ink);font-weight:500}
+.share{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 56px;margin-top:clamp(40px,7vh,72px)}
+.share h3{margin:0;font-size:clamp(22px,2.3vw,30px);font-weight:400;line-height:1.2}
+.share ul{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.share li{padding:12px 0;border-bottom:1px solid var(--line);font-size:15px;color:var(--mute)}
+@media(max-width:820px){.rules li,.share{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="rules" aria-labelledby="ru-h"><div class="w">
+  <p class="sec" id="ru-h">Which rooms get cleaned today <i>↓</i></p>
+  <ul class="rules">
+    <li><span class="c"><i style="background:var(--ink)"></i>Guest departs</span><p><b>Departure clean.</b> If a new guest arrives the same day it is a <b>turnover</b>: clean first.</p></li>
+    <li><span class="c"><i style="background:var(--y)"></i>Stay-over, night 4, 8, 12…</span><p><b>Stayover with linen change.</b> On Finnish public holidays these rooms are not cleaned.</p></li>
+    <li><span class="c"><i style="background:var(--red)"></i>Marked dirty</span><p><b>Dirty room clean</b>, for example after a checkout discrepancy or room change.</p></li>
+    <li><span class="c"><i style="background:var(--hatch)"></i>Other stay-overs, clean rooms</span><p>No task today. They still appear on the floor sheets.</p></li>
+  </ul>
+  <div class="share">
+    <h3>How floors are shared</h3>
+    <ul>
+      <li>Each floor gets one or two housekeepers. Two people share the whole floor; rooms are never split between them.</li>
+      <li>A housekeeper covers at most two floors.</li>
+      <li>Auto-assign keeps the busiest person's load as low as possible and prefers fewer shared floors.</li>
+      <li>Anyone with more than 13 rooms is flagged, so you can rebalance by hand.</li>
+    </ul>
+  </div>
+</div></section>
+
+<style>
+.qa{border-top:1px solid var(--line)}
+.qa details{border-bottom:1px solid var(--line)}
+.qa summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:20px;padding:20px 0;font-size:clamp(19px,1.9vw,24px);transition:color .2s}
+.qa summary::-webkit-details-marker{display:none}
+.qa summary::after{content:"+";color:var(--mute);font-size:24px;line-height:1;transition:transform .3s cubic-bezier(.2,.7,.2,1)}
+.qa details[open] summary::after{transform:rotate(45deg);color:var(--red)}
+.qa summary:hover{color:var(--mute)}
+.qa p{margin:0;padding:0 0 22px;max-width:42em;font-size:15px;color:var(--mute);animation:up .4s cubic-bezier(.2,.7,.2,1)}
+</style>
+<section id="faq" aria-labelledby="q-h"><div class="w">
+  <p class="sec" id="q-h">Questions <i>↓</i></p>
+  <div class="qa">
+    <details><summary>Which file do I upload?</summary><p>The housekeeping report from Clock PMS+, saved or printed as a PDF: the one with the columns Room | Sector, Housekeeping status, Departures, In Hotel and Expected.</p></details>
+    <details><summary>Where is my data saved?</summary><p>In the browser you use, on that computer. Use the same computer and browser each day; clearing browser data empties the board. A shared board for several computers can be switched on later with Firebase (see the README in the repository).</p></details>
+    <details><summary>The totals check shows a warning. What now?</summary><p>The board could not match every room to the totals printed at the end of the report. Check the rooms after loading, and send the PDF to whoever maintains the board: Clock may have changed the report layout.</p></details>
+    <details><summary>Can I change a floor's housekeeper during the day?</summary><p>Yes. Pick another name in the Housekeepers tab; the dashboard, monitor and reports follow at once. Room progress is kept.</p></details>
+    <details><summary>Does it work on a phone?</summary><p>Yes, for checking the dashboard and marking rooms. Uploading and printing work best on a computer.</p></details>
+  </div>
+</div></section>
+
+<style>
+.end-cta{padding:clamp(80px,16vh,180px) 0 clamp(60px,10vh,110px)}
+.end-cta p{margin:0 0 18px;font-size:17px;color:var(--mute)}
+.end-cta a.big{display:inline-block;font-size:clamp(54px,10vw,160px);font-weight:700;line-height:.97;letter-spacing:-.045em;text-decoration:none;color:var(--ink);transition:color .25s}
+.end-cta a.big i{font-style:normal;color:var(--red)}
+.end-cta a.big span{display:inline-block;transition:transform .35s cubic-bezier(.2,.7,.2,1)}
+.end-cta a.big:hover span{transform:translateX(.12em)}
+.end-cta a.big:hover{color:var(--mute)}
+footer{border-top:1px solid var(--line)}
+footer .w{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 32px;padding-top:22px;padding-bottom:28px;font-size:13.5px;color:var(--mute)}
+footer a{color:var(--ink);text-decoration:none;border-bottom:1px solid transparent}footer a:hover{border-bottom-color:var(--ink)}
+@media(max-width:820px){footer .w{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="end-cta" aria-label="Open the board"><div class="w">
+  <p>Ready for today's report? <i style="font-style:normal;color:var(--y)">↓</i></p>
+  <a class="big" href="app.html"><span>Open the board</span><i>.</i></a>
+</div></section>
+</main>
+<footer><div class="w">
+  <span>Housekeeping Room Board<br>GreenStar Oulu housekeeping team</span>
+  <span>Reads reports exported from Clock PMS+.<br>The PDF is read in your browser.</span>
+  <span>The <a href="https://github.com/onrush1995/housekeeperpms">source code</a> is on GitHub.</span>
+</div></footer>
+
+<script>
+/* day/night switch: self-contained, so it works even if the page was swapped in without its head script */
+(()=>{if(window.__dnInit)return;window.__dnInit=true;
+ const r=document.documentElement,mq=matchMedia('(prefers-color-scheme: dark)');
+ let pref=null;try{const m=localStorage.getItem('hk-theme');if(m==='light'||m==='dark')pref=m}catch(e){}if(!pref)pref='dark';
+ const apply=()=>{if(!pref)return;if(r.dataset.theme!==pref)r.dataset.theme=pref;if(r.style.getPropertyValue('color-scheme')!==pref||r.style.getPropertyPriority('color-scheme')!=='important')r.style.setProperty('color-scheme',pref,'important')};
+ const mode=()=>pref||(r.dataset.theme==='dark'||r.dataset.theme==='light'?r.dataset.theme:(mq.matches?'dark':'light'));
+ const sync=()=>{const n=mode()==='dark';document.querySelectorAll('.dn').forEach(b=>{b.setAttribute('aria-pressed',n);b.title=n?'Day mode':'Night mode';b.setAttribute('aria-label',n?'Switch to day mode':'Switch to night mode')})};
+ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.dn');if(!b)return;e.preventDefault();
+  const next=mode()==='dark'?'light':'dark',swap=()=>{pref=next;try{localStorage.setItem('hk-theme',pref)}catch(err){}apply();sync()};
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){swap();return}
+  if(document.startViewTransition){
+   /* the new colours spread out from the switch as a growing circle */
+   const bx=b.getBoundingClientRect(),x=bx.left+bx.width/2,y=bx.top+bx.height/2,rad=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+   b.setAttribute('aria-pressed',next==='dark');
+   try{const vt=document.startViewTransition(swap);
+    vt.ready.then(()=>r.animate({clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${rad}px at ${x}px ${y}px)`]},{duration:700,easing:'cubic-bezier(.65,0,.35,1)',pseudoElement:'::view-transition-new(root)'})).catch(()=>{});
+    return}catch(err){}
+  }
+  r.classList.add('tt');swap();clearTimeout(window.__dnT);window.__dnT=setTimeout(()=>r.classList.remove('tt'),650)});
+ new MutationObserver(()=>{apply();sync()}).observe(r,{attributes:true,attributeFilter:['data-theme','style']});
+ mq.addEventListener&&mq.addEventListener('change',sync);
+ apply();sync();
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',sync);
+})();
+</script>
+</body>
+</html>
