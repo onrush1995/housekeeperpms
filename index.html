@@ -200,6 +200,66 @@ section{padding:clamp(64px,11vh,120px) 0 0}
   <p class="tag">Example figures. Open a floor to see its rooms as on the Live monitor; press a status to highlight it.</p>
 </div></section>
 <script>
+/* Live board: when this browser has a board saved (app.html stores it in localStorage under gsHKlocalData),
+   rebuild this section from it with the board's own rules, and keep it in step with the dashboard. */
+(()=>{const ex=document.getElementById('example');if(!ex)return;
+const KEY='gsHKlocalData',LINEN_EVERY=4,
+ esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
+ pl=(n,w)=>n+' '+w+(n===1?'':'s');
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=(h+l-7*m+114)%31+1;return new Date(Date.UTC(y,mo-1,da))}
+const iso=d=>d.toISOString().slice(0,10);
+const addD=(d,n)=>new Date(d.getTime()+n*864e5);
+const satIn=(y,m,from)=>{for(let x=from;x<from+7;x++){const d=new Date(Date.UTC(y,m,x));if(d.getUTCDay()===6)return d}};
+function holidays(y){const e=easter(y),ms=satIn(y,5,20),as=satIn(y,9,31);return {
+ [y+'-01-01']:"New Year's Day",[y+'-01-06']:'Epiphany',[iso(addD(e,-2))]:'Good Friday',[iso(e)]:'Easter Sunday',[iso(addD(e,1))]:'Easter Monday',[y+'-05-01']:'May Day',
+ [iso(addD(e,39))]:'Ascension Day',[iso(addD(e,49))]:'Whitsunday',[iso(addD(ms,-1))]:'Midsummer Eve',[iso(ms)]:'Midsummer Day',[iso(as)]:"All Saints' Day",
+ [y+'-12-06']:'Independence Day',[y+'-12-24']:'Christmas Eve',[y+'-12-25']:'Christmas Day',[y+'-12-26']:'Boxing Day'}}
+const valid=a=>Array.isArray(a)&&a.length>0&&a.length<3000&&a.every(r=>Array.isArray(r)&&r.length===24&&Number.isInteger(r[0])&&Number.isInteger(r[1]));
+function read(){let st;try{st=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}if(!st||typeof st!=='object')return null;
+ const rep=st['report/current'];if(!rep||!/^\d{4}-\d\d-\d\d$/.test(String(rep.date)))return null;let rows;try{rows=JSON.parse(String(rep.json||''))}catch(e){return null}if(!valid(rows))return null;
+ const HK={},FL={},AS={};
+ for(const k in st){const v=st[k]||{};if(k.startsWith('housekeepers/'))HK[k.slice(13)]=String(v.name||'');
+  else if(k.startsWith('floors/')){const f=+(v.floor||k.slice(7));if(f)FL[f]=[v.hk,v.hk2].filter((id,i,a)=>id&&HK[id]!==undefined&&a.indexOf(id)===i)}
+  else if(k.startsWith('assign/')){const n=+(v.room||k.slice(7));if(n)AS[n]=String(v.status||'To do')}}
+ for(const f in FL)FL[f]=FL[f].filter(id=>HK[id]!==undefined);
+ return {date:String(rep.date),at:+rep.at||0,rows,HK,FL,AS}}
+function render(d){const HOL=holidays(+d.date.slice(0,4))[d.date]||'';
+ const R=d.rows.map(a=>({room:a[0],floor:a[1],hk:a[4],da:a[11],ia:a[13],night:a[16],ea:a[19]}));
+ const act=r=>{if(r.da!=null)return 'dep';if(r.ia!=null){if(r.night&&r.night%LINEN_EVERY===0)return HOL?'':'lin';return ''}if(r.hk==='Dirty')return 'dirty';return ''};
+ const tc=R.filter(r=>act(r)).sort((a,b)=>a.room-b.room),who=f=>(d.FL[f]||[]).map(id=>d.HK[id]).join(' + ');
+ const st=r=>{if(!(d.FL[r.floor]||[]).length)return 'dirty';const s=d.AS[r.room]||'To do';return s==='Inspected'?'insp':s==='Done'?'clean':s==='In progress'?'prog':'dirty'};
+ const NAME={insp:'Inspected',clean:'Clean',prog:'In progress',dirty:'Dirty'},TN={dep:'departure',lin:'linen change',dirty:'dirty room'};
+ const turn=r=>r.da!=null&&r.ea!=null,isDone=r=>['insp','clean'].includes(st(r));
+ const n={insp:0,clean:0,prog:0,dirty:0};tc.forEach(r=>n[st(r)]++);
+ const done=n.insp+n.clean,turns=tc.filter(turn),open=turns.filter(r=>!isDone(r)),c=k=>tc.filter(r=>act(r)===k).length;
+ const figs=ex.querySelectorAll('.figs>div');
+ const fig=(i,v,s)=>{figs[i].querySelector('b').textContent=v;figs[i].querySelector('small').innerHTML=s};
+ fig(0,tc.length,[pl(c('dep'),'departure'),c('lin')+' linen',c('dirty')+' dirty'].join(' · '));
+ fig(1,done,(tc.length?Math.round(done/tc.length*100):0)+'% · '+n.insp+' of them inspected');
+ fig(2,open.length,turns.length?'of '+turns.length+' · clean these first':'no turnovers today');
+ fig(3,n.dirty,n.prog+' more in progress');
+ const bar=ex.querySelector('.ex-prog .t');bar.setAttribute('aria-label',`${tc.length} rooms: ${n.insp} inspected, ${n.clean} clean, ${n.prog} in progress, ${n.dirty} dirty`);
+ bar.innerHTML=['insp','clean','prog','dirty'].filter(k=>n[k]).map(k=>`<i class="s-${k}" style="flex:${n[k]}"></i>`).join('');
+ ex.querySelectorAll('.key button').forEach(b=>{b.querySelector('b').textContent=b.dataset.st==='turn'?turns.length:n[b.dataset.st]});
+ const pri=[...open].sort((a,b)=>(st(a)==='prog'?0:1)-(st(b)==='prog'?0:1)||a.room-b.room);
+ ex.querySelector('.ex-pri').innerHTML=pri.length?pri.map(r=>`<li><b>${r.room}</b><span>Floor ${r.floor} · ${esc(who(r.floor)||'Floor not assigned')}</span><span class="st s-${st(r)}">${NAME[st(r)]}</span></li>`).join(''):'<li><span>No turnovers waiting. Every arriving room is ready.</span></li>';
+ const ul=ex.querySelector('.fl'),was=new Set([...ul.querySelectorAll('details[open]')].map(x=>x.dataset.f).filter(Boolean)),first=!ul.dataset.live;
+ const floors=[...new Set(tc.map(r=>r.floor))].sort((a,b)=>a-b),mx=Math.max(1,...floors.map(f=>tc.filter(r=>r.floor===f).length));
+ const openF=first?floors.slice().sort((a,b)=>tc.filter(r=>r.floor===b&&turn(r)&&!isDone(r)).length-tc.filter(r=>r.floor===a&&turn(r)&&!isDone(r)).length)[0]:null;
+ ul.innerHTML=floors.map(f=>{const rs=tc.filter(r=>r.floor===f),m={insp:0,clean:0,prog:0,dirty:0};rs.forEach(r=>m[st(r)]++);
+  const k=t=>rs.filter(r=>act(r)===t).length,tl=rs.filter(r=>turn(r)&&!isDone(r)).length;
+  const mix=[k('dep')&&pl(k('dep'),'departure'),k('lin')&&k('lin')+' linen',k('dirty')&&k('dirty')+' dirty'].filter(Boolean).join(' · ')+' · '+(tl?`<em>${pl(tl,'turnover')} left</em>`:'No turnovers left');
+  const isOpen=ex.dataset.hl||(first?f===openF&&tl:was.has(String(f)));
+  return `<li><details data-f="${f}"${isOpen?' open':''}><summary><span class="n">Floor ${f}<small>${esc(who(f)||'No housekeeper yet')}</small></span><span class="bar"><span class="t" style="width:${Math.round(rs.length/mx*100)}%" aria-hidden="true">${['insp','clean','prog','dirty'].filter(x=>m[x]).map(x=>`<i class="s-${x}" style="flex:${m[x]}"></i>`).join('')}</span><small>${mix}</small></span><b>${m.insp+m.clean}<span> / ${rs.length}</span></b><span class="chev" aria-hidden="true"></span></summary>
+      <ul class="tiles" aria-label="Floor ${f} rooms">${rs.map(r=>{const s=st(r),t=turn(r),lab=`Room ${r.room}, ${TN[act(r)]}, ${NAME[s].toLowerCase()}${t?', turnover':''}`;return `<li class="tl s-${s}${t?' turn':''}" data-st="${s}" aria-label="${lab}" title="${lab}"><b>${r.room}</b><small>${NAME[s]}</small></li>`}).join('')}</ul></details></li>`}).join('');
+ ul.dataset.live='1';
+ const [y,mo,da]=d.date.split('-'),tm=new Date(),hh=String(tm.getHours()).padStart(2,'0')+':'+String(tm.getMinutes()).padStart(2,'0');
+ ex.querySelector('.tag').textContent=`Live from your board: the ${+da}.${+mo}.${y} report, updated ${hh}. Open a floor to see its rooms as on the Live monitor; press a status to highlight it.`}
+let last='';const sync=()=>{let raw=null;try{raw=localStorage.getItem(KEY)}catch(e){}if(raw===last)return;last=raw;const d=read();if(d)render(d)};
+sync();addEventListener('storage',e=>{if(e.key===KEY||e.key===null)sync()});addEventListener('pageshow',sync);addEventListener('focus',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+})();
+</script>
+<script>
 (()=>{const ex=document.getElementById('example');if(!ex)return;const bs=[...ex.querySelectorAll('.key button')];
  bs.forEach(b=>b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';bs.forEach(x=>x.setAttribute('aria-pressed','false'));
   if(on){b.setAttribute('aria-pressed','true');ex.dataset.hl=b.dataset.st;ex.querySelectorAll('.fl details').forEach(d=>d.open=true)}else delete ex.dataset.hl}))})();
