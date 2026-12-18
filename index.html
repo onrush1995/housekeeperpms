@@ -84,7 +84,14 @@ section{padding:clamp(64px,11vh,120px) 0 0}
 <style>
 .hero{padding:clamp(56px,12vh,150px) 0 0}
 .hero h1{margin:0;font-size:clamp(54px,10.5vw,168px);font-weight:700;line-height:.97;letter-spacing:-.045em}
-.hero h1 i{font-style:normal;color:var(--red)}
+.hero h1 .stop{display:inline-block;width:.18em;height:.18em;margin-left:.03em;background:var(--red)}
+/* "report": each letter flips over to the accent colour on hover, one after another */
+.flip{display:inline-block;cursor:pointer;vertical-align:top}
+.flip .ch{display:inline-block;perspective:600px}
+.flip .ch-in{position:relative;display:inline-block;transform-style:preserve-3d;transform-origin:50% 50%;transition:transform .75s cubic-bezier(.68,-.25,.27,1.3)}
+.flip:hover .ch-in{transform:rotateX(-180deg)}
+.flip .f{display:block;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.flip .b{position:absolute;inset:0;transform:rotateX(180deg);color:var(--red)}
 .intro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 56px;margin-top:clamp(44px,7vh,80px);padding-top:clamp(36px,5vh,56px);border-top:1px solid var(--line)}
 .lead{margin:0;font-size:clamp(22px,2.4vw,31px);line-height:1.25;letter-spacing:-.01em;max-width:19em}
 .note{margin:0;font-size:15px;line-height:1.65;color:var(--mute);max-width:34em}
@@ -96,7 +103,7 @@ section{padding:clamp(64px,11vh,120px) 0 0}
 </style>
 <main>
 <div class="hero"><div class="w">
-  <h1>From report<br>to floor sheets<i>.</i></h1>
+  <h1 aria-label="From report to floor sheets.">From <span class="flip" aria-hidden="true"><span class="ch"><span class="ch-in" style="transition-delay:0ms"><span class="f">r</span><span class="f b">r</span></span></span><span class="ch"><span class="ch-in" style="transition-delay:55ms"><span class="f">e</span><span class="f b">e</span></span></span><span class="ch"><span class="ch-in" style="transition-delay:110ms"><span class="f">p</span><span class="f b">p</span></span></span><span class="ch"><span class="ch-in" style="transition-delay:165ms"><span class="f">o</span><span class="f b">o</span></span></span><span class="ch"><span class="ch-in" style="transition-delay:220ms"><span class="f">r</span><span class="f b">r</span></span></span><span class="ch"><span class="ch-in" style="transition-delay:275ms"><span class="f">t</span><span class="f b">t</span></span></span></span><br>to floor sheets<span class="stop" aria-hidden="true"></span></h1>
   <div class="intro">
     <p class="lead">Upload the morning Clock PMS+ report. The board reads every room, works out today's cleaning and shares the floors between your housekeepers.</p>
     <div>
