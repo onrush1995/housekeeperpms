@@ -225,16 +225,16 @@ function read(){let st;try{st=JSON.parse(localStorage.getItem(KEY)||'null')}catc
  return {date:String(rep.date),at:+rep.at||0,rows,HK,FL,AS}}
 function render(d){const HOL=holidays(+d.date.slice(0,4))[d.date]||'';
  const R=d.rows.map(a=>({room:a[0],floor:a[1],hk:a[4],da:a[11],ia:a[13],night:a[16],ea:a[19]}));
- const act=r=>{if(r.da!=null)return 'dep';if(r.ia!=null&&!(r.hk==='Dirty')){if(HOL)return '';return r.night&&r.night%LINEN_EVERY===0?'lin':'day'}if(r.hk==='Dirty')return 'dirty';return ''};
+ const act=r=>{if(r.da!=null)return 'dep';if(r.ia!=null&&!(r.hk==='Dirty')){return r.night&&r.night%LINEN_EVERY===0&&!HOL?'lin':''}if(r.hk==='Dirty')return 'dirty';return ''};
  const tc=R.filter(r=>act(r)).sort((a,b)=>a.room-b.room),who=f=>(d.FL[f]||[]).map(id=>d.HK[id]).join(' + ');
  const st=r=>{if(!(d.FL[r.floor]||[]).length)return 'dirty';const s=d.AS[r.room]||'To do';return s==='Inspected'?'insp':s==='Done'?'clean':s==='In progress'?'prog':'dirty'};
- const NAME={insp:'Inspected',clean:'Clean',prog:'In progress',dirty:'Dirty'},TN={dep:'departure',lin:'linen change',day:'day cleaning',dirty:'dirty room'};
+ const NAME={insp:'Inspected',clean:'Clean',prog:'In progress',dirty:'Dirty'},TN={dep:'departure',lin:'linen change',dirty:'dirty room'};
  const turn=r=>r.da!=null&&r.ea!=null,isDone=r=>['insp','clean'].includes(st(r));
  const n={insp:0,clean:0,prog:0,dirty:0};tc.forEach(r=>n[st(r)]++);
  const done=n.insp+n.clean,turns=tc.filter(turn),open=turns.filter(r=>!isDone(r)),c=k=>tc.filter(r=>act(r)===k).length;
  const figs=ex.querySelectorAll('.figs>div');
  const fig=(i,v,s)=>{figs[i].querySelector('b').textContent=v;figs[i].querySelector('small').innerHTML=s};
- fig(0,tc.length,[pl(c('dep'),'departure'),c('lin')+' linen',c('day')+' day',c('dirty')+' dirty'].join(' · '));
+ fig(0,tc.length,[pl(c('dep'),'departure'),c('lin')+' linen',c('dirty')+' dirty'].join(' · '));
  fig(1,done,(tc.length?Math.round(done/tc.length*100):0)+'% · '+n.insp+' of them inspected');
  fig(2,open.length,turns.length?'of '+turns.length+' · clean these first':'no turnovers today');
  fig(3,n.dirty,n.prog+' more in progress');
@@ -248,7 +248,7 @@ function render(d){const HOL=holidays(+d.date.slice(0,4))[d.date]||'';
  const openF=first?floors.slice().sort((a,b)=>tc.filter(r=>r.floor===b&&turn(r)&&!isDone(r)).length-tc.filter(r=>r.floor===a&&turn(r)&&!isDone(r)).length)[0]:null;
  ul.innerHTML=floors.map(f=>{const rs=tc.filter(r=>r.floor===f),m={insp:0,clean:0,prog:0,dirty:0};rs.forEach(r=>m[st(r)]++);
   const k=t=>rs.filter(r=>act(r)===t).length,tl=rs.filter(r=>turn(r)&&!isDone(r)).length;
-  const mix=[k('dep')&&pl(k('dep'),'departure'),k('lin')&&k('lin')+' linen',k('day')&&k('day')+' day',k('dirty')&&k('dirty')+' dirty'].filter(Boolean).join(' · ')+' · '+(tl?`<em>${pl(tl,'turnover')} left</em>`:'No turnovers left');
+  const mix=[k('dep')&&pl(k('dep'),'departure'),k('lin')&&k('lin')+' linen',k('dirty')&&k('dirty')+' dirty'].filter(Boolean).join(' · ')+' · '+(tl?`<em>${pl(tl,'turnover')} left</em>`:'No turnovers left');
   const isOpen=ex.dataset.hl||(first?f===openF&&tl:was.has(String(f)));
   return `<li><details data-f="${f}"${isOpen?' open':''}><summary><span class="n">Floor ${f}<small>${esc(who(f)||'No housekeeper yet')}</small></span><span class="bar"><span class="t" style="width:${Math.round(rs.length/mx*100)}%" aria-hidden="true">${['insp','clean','prog','dirty'].filter(x=>m[x]).map(x=>`<i class="s-${x}" style="flex:${m[x]}"></i>`).join('')}</span><small>${mix}</small></span><b>${m.insp+m.clean}<span> / ${rs.length}</span></b><span class="chev" aria-hidden="true"></span></summary>
       <ul class="tiles" aria-label="Floor ${f} rooms">${rs.map(r=>{const s=st(r),t=turn(r),lab=`Room ${r.room}, ${TN[act(r)]}, ${NAME[s].toLowerCase()}${t?', turnover':''}`;return `<li class="tl s-${s}${t?' turn':''}" data-st="${s}" aria-label="${lab}" title="${lab}"><b>${r.room}</b><small>${NAME[s]}</small></li>`}).join('')}</ul></details></li>`}).join('');
