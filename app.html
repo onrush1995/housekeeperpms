@@ -1201,7 +1201,11 @@ async function makeReportPdf(){
   doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...MUTE);const elab='ESTIMATED TIME';ex-=doc.getTextWidth(elab)+3.5;doc.text(elab,ex,39.5);
   doc.setFont('helvetica','normal');
   doc.setFontSize(9.5);doc.setTextColor(...MUTE);let sline=[`${h.rooms.length} of ${h.all.length} rooms to clean`,cnt(h.rooms,'Departure')&&pl(cnt(h.rooms,'Departure'),'departure'),cnt(h.rooms,'Linen change')&&pl(cnt(h.rooms,'Linen change'),'linen change'),cnt(h.rooms,'Dirty room')&&pl(cnt(h.rooms,'Dirty room'),'dirty room')].filter(Boolean).join('  ·  ');
-  for(const z of [9.5,8.5,7.5]){doc.setFontSize(z);if(L+doc.getTextWidth(sline)+6<=ex)break}doc.text(sline,L,39.5);
+  // numbers bigger and bold, words in the normal grey; shrink a little if it would reach the estimated time
+  const segs=sline.split(/(\d+)/).filter(s=>s!=='').map(s=>[s,/^\d+$/.test(s)]);
+  const segW=z=>segs.reduce((w,[s,n])=>{doc.setFont('helvetica',n?'bold':'normal');doc.setFontSize(n?z*1.3:z);return w+doc.getTextWidth(s)},0);
+  let sz=9.5;for(const z of [9.5,8.5,7.5,6.8]){sz=z;if(L+segW(z)+6<=ex)break}
+  let sx=L;segs.forEach(([s,n])=>{doc.setFont('helvetica',n?'bold':'normal');doc.setFontSize(n?sz*1.3:sz);doc.setTextColor(...(n?INK:MUTE));doc.text(s,sx,39.5);sx+=doc.getTextWidth(s)});doc.setFont('helvetica','normal');
   doc.setFillColor(...GREEN);doc.rect(L,43,CW,.6,'F');
   const body=h.all.map(r=>{const g=[];if(r.da!=null)g.push(pp(r.da,r.dc).replace(' + 0','').replace(' + ','+')+' departing');if(r.ia!=null)g.push(pp(r.ia,r.ic).replace(' + 0','').replace(' + ','+')+' in house');if(r.ea!=null)g.push(pp(r.ea,r.ec).replace(' + 0','').replace(' + ','+')+' arriving');
    const n=[];if(turn(r))n.push('Turnover: clean first');if(r.instr)n.push(r.instr);if(r.detail)n.push(r.detail);if(r.note)n.push(r.note);if(r.ia!=null&&r.night)n.push(`Night ${r.night} of ${r.tot}`);
