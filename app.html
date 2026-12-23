@@ -691,7 +691,7 @@ function holidays(y){const e=easter(y),ms=satIn(y,5,20),as=satIn(y,9,31);return 
 let HOLIDAY=holidays(+REPORT_DATE.slice(0,4))[REPORT_DATE]||'';
 const ACTS=['Departure clean','Stayover with linen change','Stayover','Vacant dirty clean','Arrival check','No cleaning (public holiday)'];
 const act=r=>{if(r.da!=null)return 'Departure clean';
- if(r.ia!=null){if(r.night&&r.night%LINEN_EVERY===0)return HOLIDAY?'No cleaning (public holiday)':'Stayover with linen change';return 'Stayover'}
+ if(r.ia!=null){if(HOLIDAY)return 'No cleaning (public holiday)';if(r.night&&r.night%LINEN_EVERY===0)return 'Stayover with linen change';return 'Stayover'}
  if(r.hk==='Dirty')return 'Vacant dirty clean';if(r.ea!=null)return 'Arrival check';return ''};
 const actTag=r=>{const a=act(r);return a?`<span class="act a${ACTS.indexOf(a)}">${esc(a)}</span>`:''};
 const TASKS=['To do','In progress','Done','Inspected'];
@@ -709,7 +709,12 @@ const asg=r=>{if(!needs(r))return null;const hs=flHK(r.floor);return hs.length?{
 const live=()=>!!db&&canWrite&&loaded;
 const cur=r=>{const a=asg(r);if(!a)return r.hk;return a.status==='Done'?'Clean':a.status==='Inspected'?'Inspected':a.status==='In progress'?'In progress':r.hk};
 const chip=s=>`<span class="ch c-${s.split(' ')[0]}">${esc(s)}</span>`;
-const needs=r=>r.da!=null||act(r)==='Stayover with linen change'||r.hk==='Dirty';
+const needs=r=>r.da!=null||act(r)==='Stayover with linen change'||act(r)==='Stayover'||r.hk==='Dirty';
+/* Estimated cleaning time: departure and dirty room 20 min, linen change 15 min, day cleaning (stayover) 12 min */
+const MIN_STD={'Departure':20,'Dirty room':20,'Linen change':15,'Day cleaning':12};
+const minsOf=r=>!needs(r)?0:r.da!=null||r.hk==='Dirty'?20:act(r)==='Stayover with linen change'?15:act(r)==='Stayover'?12:0;
+const minsSum=rs=>rs.reduce((s,r)=>s+minsOf(r),0);
+const hm=m=>{m=Math.round(m);const h=Math.floor(m/60),n=m%60;return h?(n?`${h} h ${n} min`:`${h} h`):`${n} min`};
 const comment=r=>r.instr||r.bk?`<b>${esc(r.instr||'')}</b>${r.bk?` : Booking #${esc(r.bk)}: ${fds(r.bfrom)} – ${fds(r.bto)}, ${esc(r.guests)}, ${esc(r.company)}${r.ref?', '+esc(r.ref):''}`:''}`:'';
 const $=id=>document.getElementById(id);
 const sel=new Set();
@@ -775,13 +780,13 @@ function floorList(){const m={};R.forEach(r=>{const x=(m[r.floor]=m[r.floor]||{f
 function drawDash(){
  if(!R.length){$('dash').innerHTML=`<p class="empty">No report loaded yet. Press “Upload Clock PMS+ report” to start.</p>`;return}
  const tc=R.filter(needs),stOf=r=>asg(r)?.status||'To do',done=tc.filter(r=>['Done','Inspected'].includes(stOf(r))).length,ip=tc.filter(r=>stOf(r)==='In progress').length,todo=tc.length-done-ip,una=tc.filter(r=>!asg(r)).length;
- const pct=n=>tc.length?Math.round(n/tc.length*100):0,turnR=tc.filter(r=>r.da!=null&&r.ea!=null),lin=tc.filter(r=>act(r)==='Stayover with linen change').length;
+ const pct=n=>tc.length?Math.round(n/tc.length*100):0,turnR=tc.filter(r=>r.da!=null&&r.ea!=null),lin=tc.filter(r=>act(r)==='Stayover with linen change').length,dayc=tc.filter(r=>act(r)==='Stayover'&&r.da==null&&r.hk!=='Dirty').length;
  const seg=(n,tot,c,t)=>n?`<i style="width:${n/tot*100}%;background:${c}" title="${esc(t)}: ${n}"></i>`:'';
- const kp=[[R.length,'Rooms in report',`${R.filter(r=>r.ia!=null||r.ea!=null).length} occupied tonight`],[tc.length,'Rooms to clean',`${R.filter(r=>r.da!=null).length} departures · ${lin} linen`],[done,'Done',`${pct(done)}% of rooms to clean`],[ip,'In progress',''],[todo,'Not started',una?`${una} on floors with nobody`:'all floors assigned'],[R.filter(r=>cur(r)==='Dirty').length,'Dirty now',''],[turnR.length,'Turnovers','departure + arrival today'],[R.filter(r=>r.ea!=null).length,'Arrivals expected',`${R.reduce((s,r)=>s+(r.ea||0)+(r.ec||0),0)} guests`]];
+ const kp=[[R.length,'Rooms in report',`${R.filter(r=>r.ia!=null||r.ea!=null).length} occupied tonight`],[tc.length,'Rooms to clean',`${R.filter(r=>r.da!=null).length} departures · ${lin} linen · ${dayc} day · about ${hm(minsSum(tc))}`],[done,'Done',`${pct(done)}% of rooms to clean`],[ip,'In progress',''],[todo,'Not started',una?`${una} on floors with nobody`:'all floors assigned'],[R.filter(r=>cur(r)==='Dirty').length,'Dirty now',''],[turnR.length,'Turnovers','departure + arrival today'],[R.filter(r=>r.ea!=null).length,'Arrivals expected',`${R.reduce((s,r)=>s+(r.ea||0)+(r.ec||0),0)} guests`]];
  const fl=floorList(),mx=Math.max(1,...fl.map(x=>x.need.length));
- const C={dep:'var(--dep)',lin:'var(--stay)',dirty:'var(--dirty)',done:'var(--clean)',ip:'var(--prog)',todo:'var(--line)'};
- const floorRows=fl.map(x=>{const d=x.need.filter(r=>r.da!=null).length,l=x.need.filter(r=>act(r)==='Stayover with linen change').length,k=x.need.length-d-l,who=flHK(x.f).map(hkName).join(' + ')||'No housekeeper',so=R.filter(r=>r.floor===x.f&&r.ia!=null&&!needs(r)).length,va=R.filter(r=>r.floor===x.f&&r.occ==='Vacant'&&!needs(r)).length;
-  return `<div class="nm">Floor ${x.f}<small>${esc(who)}</small></div><div><div class="track" style="width:${x.need.length/mx*100}%" role="img" aria-label="Floor ${x.f}: ${d} departures, ${l} linen changes, ${k} dirty">${seg(d,x.need.length||1,C.dep,'Departures')}${seg(l,x.need.length||1,C.lin,'Linen changes')}${seg(k,x.need.length||1,C.dirty,'Dirty rooms')}</div><div class="sub" style="font-size:11.5px;margin-top:3px">${so} stayovers, ${va} vacant: no task</div></div><div class="v">${x.need.length}</div>`}).join('');
+ const C={dep:'var(--dep)',lin:'var(--stay)',day:'color-mix(in srgb,var(--stay) 45%,transparent)',dirty:'var(--dirty)',done:'var(--clean)',ip:'var(--prog)',todo:'var(--line)'};
+ const floorRows=fl.map(x=>{const d=x.need.filter(r=>r.da!=null).length,l=x.need.filter(r=>act(r)==='Stayover with linen change').length,s=x.need.filter(r=>r.da==null&&r.hk!=='Dirty'&&act(r)==='Stayover').length,k=x.need.length-d-l-s,who=flHK(x.f).map(hkName).join(' + ')||'No housekeeper',so=R.filter(r=>r.floor===x.f&&r.ia!=null&&!needs(r)).length,va=R.filter(r=>r.floor===x.f&&r.occ==='Vacant'&&!needs(r)).length;
+  return `<div class="nm">Floor ${x.f}<small>${esc(who)}</small></div><div><div class="track" style="width:${x.need.length/mx*100}%" role="img" aria-label="Floor ${x.f}: ${d} departures, ${l} linen changes, ${s} day cleanings, ${k} dirty">${seg(d,x.need.length||1,C.dep,'Departures')}${seg(l,x.need.length||1,C.lin,'Linen changes')}${seg(s,x.need.length||1,C.day,'Day cleanings')}${seg(k,x.need.length||1,C.dirty,'Dirty rooms')}</div><div class="sub" style="font-size:11.5px;margin-top:3px">${so} stayovers, ${va} vacant: no task</div></div><div class="v">${x.need.length}</div>`}).join('');
  const ppl=HK.map(h=>{const rs=R.filter(r=>asg(r)?.hks.includes(h.id)),fls=[...new Set(rs.map(r=>r.floor))].concat(Object.keys(FL).map(Number).filter(f=>flHK(f).includes(h.id))).filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b),dn=rs.filter(r=>['Done','Inspected'].includes(stOf(r))).length,p=rs.filter(r=>stOf(r)==='In progress').length;return {h,rs,fls,dn,p}});
  const pmx=Math.max(1,...ppl.map(x=>x.rs.length));
  const pplRows=ppl.length?ppl.map(({h,rs,fls,dn,p})=>`<div class="nm">${esc(h.name)}<small>${fls.length?'Floor'+(fls.length>1?'s ':' ')+fls.join(', '):'No floor yet'}${fls.some(f=>flHK(f).length>1)?' (shared)':''}</small></div><div><div class="track" style="width:${rs.length/pmx*100}%;background:${rs.length?'var(--head)':'transparent'};border-radius:3px" role="img" aria-label="${esc(h.name)}: ${dn} done, ${p} in progress of ${rs.length}">${seg(dn,rs.length||1,C.done,'Done')}${seg(p,rs.length||1,C.ip,'In progress')}</div></div><div class="v">${dn}/${rs.length}</div>`).join(''):'<p class="sub">Add housekeepers in the Housekeepers tab.</p>';
@@ -793,11 +798,11 @@ function drawDash(){
  const longD=new Date(REPORT_DATE+'T12:00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
  const big=left?`${left} room${left>1?'s':''}<br>to clean<i>.</i>`:`All rooms<br>are clean<i>.</i>`;
  const pl=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
- const lead=`${esc(longD)}. ${turnR.length?`${pl(turnR.length,'turnover')} first, then the other ${pl(dep-turnR.length,'departure')}`:pl(dep,'departure')}${lin?` and ${pl(lin,'linen change')}`:''}.${HOLIDAY?` ${esc(HOLIDAY)}: stayovers are not cleaned.`:''}`;
+ const lead=`${esc(longD)}. ${turnR.length?`${pl(turnR.length,'turnover')} first, then the other ${pl(dep-turnR.length,'departure')}`:pl(dep,'departure')}${lin?`, ${pl(lin,'linen change')}`:''}${dayc?` and ${pl(dayc,'day cleaning')}`:''}, about ${hm(minsSum(tc))} of cleaning.${HOLIDAY?` ${esc(HOLIDAY)}: stayovers are not cleaned.`:''}`;
  const note=`${R.length} rooms in the report, <b>${occT} occupied tonight</b>. ${pl(arr,'arrival')} expected with ${pl(gst,'guest')}. <b>${pl(dirtyN,'room')} dirty now.</b> ${done} done, ${ip} in progress, ${todo} not started; ${una?`<b>${pl(una,'room')} on floors with nobody yet.</b>`:'every floor has a housekeeper.'}`;
- const E={dep:'var(--ink)',lin:'var(--y)',dirty:'var(--red)',done:'var(--green)',ip:'var(--y)',todo:'transparent'};
- const flR=fl.map(x=>{const d=x.need.filter(r=>r.da!=null).length,l=x.need.filter(r=>act(r)==='Stayover with linen change').length,k=x.need.length-d-l,who=flHK(x.f).map(hkName).join(' + ');
-  return `<li><span class="ed-n">Floor ${x.f}</span><span class="ed-w">${who?esc(who):'<em>Nobody yet</em>'}</span><span class="ed-bar"><span class="track" style="width:${x.need.length/mx*100}%" role="img" aria-label="Floor ${x.f}: ${d} departures, ${l} linen changes, ${k} dirty">${seg(d,x.need.length||1,E.dep,'Departures')}${seg(l,x.need.length||1,E.lin,'Linen changes')}${seg(k,x.need.length||1,E.dirty,'Dirty rooms')}</span></span><b>${x.need.length}</b></li>`}).join('');
+ const E={dep:'var(--ink)',lin:'var(--y)',day:'color-mix(in srgb,var(--y) 45%,transparent)',dirty:'var(--red)',done:'var(--green)',ip:'var(--y)',todo:'transparent'};
+ const flR=fl.map(x=>{const d=x.need.filter(r=>r.da!=null).length,l=x.need.filter(r=>act(r)==='Stayover with linen change').length,s=x.need.filter(r=>r.da==null&&r.hk!=='Dirty'&&act(r)==='Stayover').length,k=x.need.length-d-l-s,who=flHK(x.f).map(hkName).join(' + ');
+  return `<li><span class="ed-n">Floor ${x.f}</span><span class="ed-w">${who?esc(who):'<em>Nobody yet</em>'}</span><span class="ed-bar"><span class="track" style="width:${x.need.length/mx*100}%" role="img" aria-label="Floor ${x.f}: ${d} departures, ${l} linen changes, ${s} day cleanings, ${k} dirty">${seg(d,x.need.length||1,E.dep,'Departures')}${seg(l,x.need.length||1,E.lin,'Linen changes')}${seg(s,x.need.length||1,E.day,'Day cleanings')}${seg(k,x.need.length||1,E.dirty,'Dirty rooms')}</span></span><b>${x.need.length}</b></li>`}).join('');
  const hkR=ppl.map(({h,rs,fls,dn,p})=>`<li><span class="ed-n">${esc(h.name)}</span><span class="ed-w">${fls.length?'Floor'+(fls.length>1?'s ':' ')+fls.join(', '):'No floor yet'}${fls.some(f=>flHK(f).length>1)?' (shared)':''}</span><span class="ed-bar"><span class="track ed-bg" style="width:${rs.length/pmx*100}%" role="img" aria-label="${esc(h.name)}: ${dn} done, ${p} in progress of ${rs.length}">${seg(dn,rs.length||1,E.done,'Done')}${seg(p,rs.length||1,E.ip,'In progress')}</span></span><b>${dn}<small>/${rs.length}</small></b></li>`).join('');
  const EO={'Departure':'var(--ink)','Departure + Arrival':'var(--red)','Stayover':'var(--pg)','Arrival':'var(--y)','Vacant':'url(#hatch)'},SW=(o,c)=>o==='Vacant'?'var(--hatch)':(EO[o]||c);
  const pieE=pie.replace(/fill="([^"]+)" data-tip="([^:"]+):/g,(m,c,o)=>`fill="${EO[o.replace(/&amp;/g,'&')]||c}" data-tip="${o}:`);
@@ -815,7 +820,7 @@ function drawDash(){
   <div class="ed-prog"><div class="ed-pct"><b>${pct(done)}</b><span>%</span></div><div><div class="sbar ed-line" role="img" aria-label="${done} done, ${ip} in progress, ${todo} not started">${seg(done,tc.length||1,E.done,'Done')}${seg(ip,tc.length||1,E.ip,'In progress')}${seg(todo,tc.length||1,E.todo,'Not started')}</div>
    <p class="ed-key"><span><i style="background:${E.done}"></i>Done or inspected <b>${done}</b></span><span><i style="background:${E.ip}"></i>In progress <b>${ip}</b></span><span><i style="background:var(--hatch)"></i>Not started <b>${todo}</b></span></p></div></div>
   <div class="ed-two">
-   <section><p class="ed-sec">Work by floor <i>↓</i></p><p class="ed-key"><span><i style="background:${E.dep}"></i>Departure</span><span><i style="background:${E.lin}"></i>Linen change</span><span><i style="background:${E.dirty}"></i>Dirty room</span></p><ul class="ed-rows">${flR}</ul></section>
+   <section><p class="ed-sec">Work by floor <i>↓</i></p><p class="ed-key"><span><i style="background:${E.dep}"></i>Departure</span><span><i style="background:${E.lin}"></i>Linen change</span><span><i style="background:${E.day}"></i>Day cleaning</span><span><i style="background:${E.dirty}"></i>Dirty room</span></p><ul class="ed-rows">${flR}</ul></section>
    <section><p class="ed-sec">Housekeepers <i>↓</i></p><p class="ed-key"><span><i style="background:${E.done}"></i>Done</span><span><i style="background:${E.ip}"></i>In progress</span><span><i style="background:var(--hatch)"></i>Not started</span></p>${hkR?`<ul class="ed-rows">${hkR}</ul>`:'<p class="ed-empty">Add housekeepers in the Housekeepers tab.</p>'}</section>
   </div>
   <div class="ed-two">
@@ -1102,8 +1107,8 @@ function applyReport(rep){if(!rep||!/^\d{4}-\d\d-\d\d$/.test(rep.date)||!validRo
 const JSPDF='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',AUTOT='https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js';
 let jsReady=null;
 const getJsPdf=()=>jsReady||(jsReady=(async()=>{if(!window.jspdf)await loadScript(JSPDF);if(!(window.jspdf&&window.jspdf.jsPDF&&window.jspdf.jsPDF.API.autoTable))await loadScript(AUTOT);return window.jspdf.jsPDF})().catch(e=>{jsReady=null;throw e}));
-const taskOf=r=>{if(r.da!=null)return 'Departure';if(r.hk==='Dirty')return 'Dirty room';const a=act(r);if(a==='Stayover with linen change')return 'Linen change';if(a==='Stayover')return 'Stayover';if(a==='Arrival check')return 'Arrival check';if(a&&a.startsWith('No cleaning'))return 'No cleaning';return 'Vacant'};
-const TCOL={'Departure':[[251,229,211],[138,60,12]],'Linen change':[[220,236,251],[11,74,128]],'Dirty room':[[249,220,216],[140,29,18]],'Stayover':[[238,241,244],[29,38,51]],'Arrival check':[[230,245,235],[31,122,90]],'Vacant':[[248,249,250],[95,107,122]],'No cleaning':[[248,249,250],[95,107,122]]};
+const taskOf=r=>{if(r.da!=null)return 'Departure';if(r.hk==='Dirty')return 'Dirty room';const a=act(r);if(a==='Stayover with linen change')return 'Linen change';if(a==='Stayover')return 'Day cleaning';if(a==='Arrival check')return 'Arrival check';if(a&&a.startsWith('No cleaning'))return 'No cleaning';return 'Vacant'};
+const TCOL={'Departure':[[251,229,211],[138,60,12]],'Linen change':[[220,236,251],[11,74,128]],'Dirty room':[[249,220,216],[140,29,18]],'Stayover':[[238,241,244],[29,38,51]],'Day cleaning':[[255,244,214],[110,78,0]],'Arrival check':[[230,245,235],[31,122,90]],'Vacant':[[248,249,250],[95,107,122]],'No cleaning':[[248,249,250],[95,107,122]]};
 async function makeReportPdf(){
  const jsPDF=await getJsPdf();
  const doc=new jsPDF({unit:'mm',format:'a4'}),W=210,H=297,L=18,CW=W-36;
@@ -1124,29 +1129,40 @@ async function makeReportPdf(){
  // ---- summary
  band(true);
  doc.setTextColor(...INK);doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text('Daily assignment summary',L,44);
- doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.text(doc.splitTextToSize('Cleaning tasks for departures, linen changes and dirty rooms, allocated to the housekeeping team from the Clock PMS+ housekeeping export.',CW),L,51);
+ doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.text(doc.splitTextToSize('Cleaning tasks for departures, linen changes, day cleanings and dirty rooms, allocated to the housekeeping team from the Clock PMS+ housekeeping export, with the estimated cleaning time for each room.',CW),L,51);
  const meta=[['REPORT DATE',fd(REPORT_DATE)],['SOURCE','Clock PMS+ housekeeping report'],['PREPARED',new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})],['ALLOCATION RULE','By floor (max 2 people per floor, 2 floors per person), balanced']];
  const mx=[0,32,78,106];meta.forEach(([k,v],i)=>{doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(...MUTE);doc.text(k,L+mx[i],62);doc.setFont('helvetica',i===0?'bold':'normal');doc.setFontSize(8.8);doc.setTextColor(...INK);doc.text(doc.splitTextToSize(v,i===3?CW-106:(mx[i+1]-mx[i]-3)),L+mx[i],67)});
- const k=[[assigned.length,'Rooms to service'],[cnt(assigned,'Departure'),'Departures'],[cnt(assigned,'Linen change'),'Linen changes'],[cnt(assigned,'Dirty room'),'Dirty rooms'],[assigned.filter(turn).length,'Same-day turnovers'],[hn.length,'Housekeepers']];
- const ky=78,kw=CW/6;doc.setFillColor(...SOFT);doc.rect(L,ky,CW,20,'F');doc.setFillColor(...GREEN);doc.rect(L,ky,CW,.7,'F');
- k.forEach(([v,l],i)=>{const x=L+i*kw;if(i){doc.setDrawColor(...LINE);doc.setLineWidth(.2);doc.line(x,ky+1,x,ky+20)}doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor(...INK);doc.text(String(v),x+3,ky+10);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...MUTE);doc.text(doc.splitTextToSize(l,kw-5),x+3,ky+15.5)});
+ const k=[[assigned.length,'Rooms to service'],[cnt(assigned,'Departure'),'Departures'],[cnt(assigned,'Linen change'),'Linen changes'],[cnt(assigned,'Day cleaning'),'Day cleanings'],[cnt(assigned,'Dirty room'),'Dirty rooms'],[assigned.filter(turn).length,'Same-day turnovers'],[hm(minsSum(assigned)),'Estimated cleaning time']];
+ const ky=78,kw=CW/k.length;doc.setFillColor(...SOFT);doc.rect(L,ky,CW,20,'F');doc.setFillColor(...GREEN);doc.rect(L,ky,CW,.7,'F');
+ k.forEach(([v,l],i)=>{const x=L+i*kw;if(i){doc.setDrawColor(...LINE);doc.setLineWidth(.2);doc.line(x,ky+1,x,ky+20)}doc.setFont('helvetica','bold');doc.setFontSize(typeof v==='string'?10.5:18);doc.setTextColor(...INK);doc.text(String(v),x+3,ky+10);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...MUTE);doc.text(doc.splitTextToSize(l,kw-5),x+3,ky+15.5)});
  let y=h2('Allocation by floor',110);
- doc.autoTable({...tblBase,startY:y,head:[['FLOOR','HOUSEKEEPER(S)','ROOMS','DEPARTURES','LINEN','DIRTY','TURNOVERS','ROOM NUMBERS']],
-  body:fg.map(h=>[h.name,h.who,h.rooms.length,cnt(h.rooms,'Departure'),cnt(h.rooms,'Linen change'),cnt(h.rooms,'Dirty room'),h.rooms.filter(turn).length,h.rooms.map(r=>r.room).join(', ')]),
-  foot:[['Total','',assigned.length,cnt(assigned,'Departure'),cnt(assigned,'Linen change'),cnt(assigned,'Dirty room'),assigned.filter(turn).length,'']],
+ doc.autoTable({...tblBase,startY:y,head:[['FLOOR','HOUSEKEEPER(S)','ROOMS','DEP.','LINEN','DAY','DIRTY','TURN.','EST. TIME','ROOM NUMBERS']],
+  body:fg.map(h=>[h.name,h.who,h.rooms.length,cnt(h.rooms,'Departure'),cnt(h.rooms,'Linen change'),cnt(h.rooms,'Day cleaning'),cnt(h.rooms,'Dirty room'),h.rooms.filter(turn).length,hm(minsSum(h.rooms)),h.rooms.map(r=>r.room).join(', ')]),
+  foot:[['Total','',assigned.length,cnt(assigned,'Departure'),cnt(assigned,'Linen change'),cnt(assigned,'Day cleaning'),cnt(assigned,'Dirty room'),assigned.filter(turn).length,hm(minsSum(assigned)),'']],
   footStyles:{fillColor:SOFT,textColor:INK,fontStyle:'bold',lineWidth:{top:.35},lineColor:INK},
-  columnStyles:{0:{fontStyle:'bold',cellWidth:16},1:{cellWidth:28},2:{halign:'right',cellWidth:14,fontStyle:'bold'},3:{halign:'right',cellWidth:22},4:{halign:'right',cellWidth:13},5:{halign:'right',cellWidth:13},6:{halign:'right',cellWidth:21},7:{fontSize:7.6,cellPadding:{top:2,bottom:2,left:4,right:1.6}}},
-  didParseCell:d=>{if((d.section==='head'||d.section==='foot')&&d.column.index>=2&&d.column.index<=6)d.cell.styles.halign='right'}});
+  columnStyles:{0:{fontStyle:'bold',cellWidth:15},1:{cellWidth:27},2:{halign:'right',cellWidth:13,fontStyle:'bold'},3:{halign:'right',cellWidth:11},4:{halign:'right',cellWidth:12},5:{halign:'right',cellWidth:10},6:{halign:'right',cellWidth:12},7:{halign:'right',cellWidth:13},8:{halign:'right',cellWidth:23,fontStyle:'bold'},9:{fontSize:7.6,cellPadding:{top:2,bottom:2,left:4,right:1.6}}},
+  didParseCell:d=>{if((d.section==='head'||d.section==='foot')&&d.column.index>=2&&d.column.index<=8)d.cell.styles.halign='right'}});
  y=doc.lastAutoTable.finalY+10;
+ // ---- estimated time per housekeeper (a shared floor's time is split evenly between its two people)
+ const per=hn.map(h=>{const rs=assigned.filter(r=>asg(r).hks.includes(h.id));const m=rs.reduce((s,r)=>s+minsOf(r)/asg(r).hks.length,0);
+  return [h.name,[...new Set(rs.map(r=>r.floor))].sort((a,b)=>a-b).map(f=>'Floor '+f+(flHK(f).length>1?' (shared)':'')).join(', '),rs.length,cnt(rs,'Departure'),cnt(rs,'Linen change'),cnt(rs,'Day cleaning'),cnt(rs,'Dirty room'),hm(m)]});
+ if(y>232){doc.addPage();band(false);y=24}
+ y=h2('Estimated cleaning time per housekeeper',y);
+ doc.autoTable({...tblBase,startY:y,head:[['HOUSEKEEPER','FLOORS','ROOMS','DEP.','LINEN','DAY','DIRTY','EST. TIME']],body:per.length?per:[['—','No floors assigned yet','','','','','','']],
+  columnStyles:{0:{fontStyle:'bold',cellWidth:32},2:{halign:'right',cellWidth:14},3:{halign:'right',cellWidth:12},4:{halign:'right',cellWidth:13},5:{halign:'right',cellWidth:11},6:{halign:'right',cellWidth:13},7:{halign:'right',cellWidth:24,fontStyle:'bold'}},
+  didParseCell:d=>{if(d.section==='head'&&d.column.index>=2)d.cell.styles.halign='right'}});
+ y=doc.lastAutoTable.finalY+5;doc.setFont('helvetica','normal');doc.setFontSize(7.8);doc.setTextColor(...MUTE);
+ doc.text(doc.splitTextToSize('Time standards per room: departure clean 20 min, dirty room 20 min, stayover with linen change 15 min, day cleaning (stayover) 12 min. On a shared floor the time is split evenly between the two housekeepers. Breaks and travel between floors are not included.',CW),L,y);
+ y+=doc.splitTextToSize('x',CW).length*0+12;
  const pri=assigned.slice().sort((a,b)=>a.room-b.room).map(r=>{const n=[];if(turn(r))n.push('Same-day turnover: new guest arriving, clean first');if(r.instr)n.push(r.instr);if(r.detail)n.push(r.detail);if(r.note)n.push(r.note);return n.length?[r.room,asg(r).who,taskOf(r),n.join('\n')]:null}).filter(Boolean);
  if(y>250){doc.addPage();band(false);y=24}
  y=h2('Priority rooms and special instructions',y);
  doc.autoTable({...tblBase,startY:y,head:[['ROOM','HOUSEKEEPER','TASK','PRIORITY AND NOTES']],body:pri.length?pri:[['—','','','No priority rooms or special instructions']],valign:'top',columnStyles:{0:{fontStyle:'bold',cellWidth:15},1:{cellWidth:26},2:{cellWidth:24}}});
  y=doc.lastAutoTable.finalY+10;
- const who=new Set(assigned.map(r=>r.room)),stay=R.filter(r=>!who.has(r.room)&&r.ia!=null).map(r=>r.room),oth=R.filter(r=>!who.has(r.room)&&r.ia==null).map(r=>r.room);
+ y+=6;const who=new Set(assigned.map(r=>r.room)),stay=R.filter(r=>!who.has(r.room)&&r.ia!=null).map(r=>r.room),oth=R.filter(r=>!who.has(r.room)&&r.ia==null).map(r=>r.room);
  const para=(lab,txt,yy)=>{doc.setFontSize(7.8);doc.setTextColor(...MUTE);const lines=doc.splitTextToSize(lab+' '+txt,CW);doc.text(lines,L,yy);return yy+lines.length*3.4+1.5};
- const blk=[`Regular stayovers (${stay.length}): ${stay.join(', ')||'none'}`,`Clean and vacant, or clean with an arrival (${oth.length}): ${oth.join(', ')||'none'}`,
-  `Linen change is scheduled on the guest's 4th, 8th, 12th… night and is not carried out on public holidays. ${fd(REPORT_DATE)} is ${HOLIDAY?'a public holiday ('+HOLIDAY+')':'a regular working day'}.`];
+ const blk=[`Stayovers not cleaned today (${stay.length}): ${stay.join(', ')||'none'}`,`Clean and vacant, or clean with an arrival (${oth.length}): ${oth.join(', ')||'none'}`,
+  `Stayovers get a day cleaning every night, with a linen change on the guest's 4th, 8th, 12th… night. Stayovers are not cleaned on public holidays. ${fd(REPORT_DATE)} is ${HOLIDAY?'a public holiday ('+HOLIDAY+')':'a regular working day'}.`];
  const need=blk.reduce((s,b)=>s+doc.splitTextToSize(b,CW).length*3.4+1.5,0)+12+30;
  if(y+need>277){doc.addPage();band(false);y=24}
  y=h2("Not included in today's allocation",y)+1;blk.forEach(b=>{y=para('',b,y)});
@@ -1160,17 +1176,17 @@ async function makeReportPdf(){
   const fl=[...new Set(h.all.map(r=>r.floor))],one=sc<.66,sep=sc<.8?'  ·  ':'\n';
   doc.setFont('helvetica','bold');doc.setFontSize(22);doc.setTextColor(...INK);doc.text(h.name,L,31);
   doc.setFontSize(h.who.length>24?11:14);doc.text(h.who,W-L,31,{align:'right'});doc.setFont('helvetica','normal');
-  doc.setFontSize(9.5);doc.setTextColor(...MUTE);doc.text(`${h.all.length} rooms  ·  ${h.rooms.length} to clean  ·  ${pl(cnt(h.rooms,'Departure'),'departure')}  ·  ${pl(cnt(h.rooms,'Linen change'),'linen change')}  ·  ${pl(cnt(h.rooms,'Dirty room'),'dirty room')}`,L,37);
-  doc.text('Start ______  Finish ______',W-L,37,{align:'right'});doc.setFillColor(...GREEN);doc.rect(L,40,CW,.6,'F');
+  doc.setFontSize(9.5);doc.setTextColor(...MUTE);doc.text([`${h.rooms.length} of ${h.all.length} rooms to clean`,cnt(h.rooms,'Departure')&&pl(cnt(h.rooms,'Departure'),'departure'),cnt(h.rooms,'Linen change')&&pl(cnt(h.rooms,'Linen change'),'linen change'),cnt(h.rooms,'Day cleaning')&&pl(cnt(h.rooms,'Day cleaning'),'day cleaning'),cnt(h.rooms,'Dirty room')&&pl(cnt(h.rooms,'Dirty room'),'dirty room')].filter(Boolean).join('  ·  '),L,37);
+  doc.setFont('helvetica','bold');doc.setTextColor(...INK);doc.text('Estimated time '+hm(minsSum(h.rooms)),W-L,37,{align:'right'});doc.setFont('helvetica','normal');doc.setFillColor(...GREEN);doc.rect(L,40,CW,.6,'F');
   const body=h.all.map(r=>{const g=[];if(r.da!=null)g.push(pp(r.da,r.dc).replace(' + 0','').replace(' + ','+')+' departing');if(r.ia!=null)g.push(pp(r.ia,r.ic).replace(' + 0','').replace(' + ','+')+' in house');if(r.ea!=null)g.push(pp(r.ea,r.ec).replace(' + 0','').replace(' + ','+')+' arriving');
    const n=[];if(turn(r))n.push('Turnover: clean first');if(r.instr)n.push(r.instr);if(r.detail)n.push(r.detail);if(r.note)n.push(r.note);if(r.ia!=null&&r.night)n.push(`Night ${r.night} of ${r.tot}`);
-   const by='';return ['',one?`${r.room} ${r.type.replace(/^Green /,'')}`:`${r.room}\n${r.type.replace(/^Green /,'')}`,taskOf(r)+(by?(one?' · ':'\n')+by:''),g.join(sep),n.join(sep),'','']});
+   const by='';return ['',one?`${r.room} ${r.type.replace(/^Green /,'')}`:`${r.room}\n${r.type.replace(/^Green /,'')}`,taskOf(r)+(by?(one?' · ':'\n')+by:''),g.join(sep),n.join(sep),minsOf(r)?minsOf(r)+' min':'','','']});
   const fs=Math.max(5.3,8.6*sc),pad=Math.max(.3,2*sc);
-  doc.autoTable({...tblBase,startY:44,margin:{...tblBase.margin,bottom:38},rowPageBreak:'avoid',head:[['DONE','ROOM','TASK','GUESTS','NOTES','TIME','INITIALS']],body,
+  doc.autoTable({...tblBase,startY:44,margin:{...tblBase.margin,bottom:38},rowPageBreak:'avoid',head:[['DONE','ROOM','TASK','GUESTS','NOTES','EST.','TIME','INITIALS']],body,foot:[['','','','',{content:'Estimated total  '+hm(minsSum(h.rooms)),colSpan:2,styles:{halign:'right'}},'','']],footStyles:{fillColor:SOFT,textColor:INK,fontStyle:'bold',fontSize:Math.max(5.3,8.6*sc),lineWidth:{top:.35},lineColor:INK},showFoot:'lastPage',
    styles:{...tblBase.styles,fontSize:fs,cellPadding:{top:pad,bottom:pad,left:1.6,right:1.6}},
    bodyStyles:{lineWidth:{bottom:.2},lineColor:LINE,minCellHeight:Math.max(3.7,11*sc)},
-   columnStyles:{0:{cellWidth:12},1:{cellWidth:one?30:24},2:{cellWidth:26,fontStyle:'bold'},3:{cellWidth:one?30:27},5:{cellWidth:16},6:{cellWidth:20}},
-   didParseCell:d=>{if(d.section!=='body')return;const r=h.all[d.row.index];if(!r)return;
+   columnStyles:{0:{cellWidth:12},1:{cellWidth:one?30:24},2:{cellWidth:26,fontStyle:'bold'},3:{cellWidth:one?30:27},4:{halign:'left'},5:{cellWidth:13,halign:'right'},6:{cellWidth:15},7:{cellWidth:18}},
+   didParseCell:d=>{if(d.section==='foot'&&d.column.index===4)d.cell.styles.halign='right';if(d.section!=='body')return;const r=h.all[d.row.index];if(!r)return;
     if(!needs(r)&&d.column.index!==2)d.cell.styles.textColor=[95,107,122];
     if(d.column.index===2){const c=TCOL[taskOf(r)]||TCOL.Stayover;d.cell.styles.fillColor=c[0];d.cell.styles.textColor=c[1]}
     if(d.column.index===4&&turn(r)){d.cell.styles.textColor=[138,60,12]}},
@@ -1179,9 +1195,9 @@ async function makeReportPdf(){
     if(d.column.index===1){const r=h.all[d.row.index];if(!r)return;const tp=r.type.replace(/^Green /,'');doc.setFillColor(255,255,255);doc.rect(d.cell.x+.3,d.cell.y+.3,d.cell.width-.6,d.cell.height-.6,'F');
      if(one){const nf=Math.max(7,12*sc*1.25),yb=d.cell.y+d.cell.height/2+nf*0.13;doc.setFont('helvetica','bold');doc.setFontSize(nf);doc.setTextColor(...INK);doc.text(String(r.room),d.cell.x+1.6,yb);const w=doc.getTextWidth(String(r.room));doc.setFont('helvetica','normal');doc.setFontSize(Math.max(5,6.6*sc*1.2));doc.setTextColor(...MUTE);doc.text(doc.splitTextToSize(tp,d.cell.width-w-4)[0]||'',d.cell.x+2.8+w,yb)}
      else{doc.setFont('helvetica','bold');doc.setFontSize(12*Math.max(.8,sc));doc.setTextColor(...INK);doc.text(String(r.room),d.cell.x+1.6,d.cell.y+5.4*Math.max(.8,sc));doc.setFont('helvetica','normal');doc.setFontSize(7*Math.max(.85,sc));doc.setTextColor(...MUTE);doc.text(doc.splitTextToSize(tp,d.cell.width-3),d.cell.x+1.6,d.cell.y+8.6*Math.max(.8,sc))}}
-    if(d.column.index>=5){doc.setDrawColor(...LINE);doc.setLineWidth(.2);doc.line(d.cell.x,d.cell.y,d.cell.x,d.cell.y+d.cell.height)}}});
+    if(d.column.index>=6){doc.setDrawColor(...LINE);doc.setLineWidth(.2);doc.line(d.cell.x,d.cell.y,d.cell.x,d.cell.y+d.cell.height)}}});
   const yy=doc.lastAutoTable.finalY+6;
-  doc.setFontSize(7.8);doc.setTextColor(...MUTE);doc.text('Report maintenance issues, lost property and minibar use to the supervisor before the end of the shift.',L,yy);
+  doc.setFontSize(7.8);doc.setTextColor(...MUTE);doc.text('Report maintenance issues, lost property and minibar use to the supervisor before the end of the shift.',L,yy);doc.text('Start ______   Finish ______',W-L,yy,{align:'right'});
   const tw=(CW-16)/3;[h.shared?'Housekeeper signatures':'Housekeeper signature','Supervisor inspection','Rooms released to reception at'].forEach((s,i)=>{const x=L+i*(tw+8);doc.setFontSize(8);doc.text(s,x,yy+7);doc.setDrawColor(...INK);doc.setLineWidth(.3);doc.line(x,yy+16,x+tw,yy+16)});
   return yy+16};
  for(const h of sheets){
@@ -1220,35 +1236,35 @@ async function makeDailyPdf(){
   doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.setTextColor(255,255,255);doc.text(day,W-L,11.5,{align:'right'});
   doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(200,210,221);doc.text(`Source: Clock PMS+ housekeeping report${HOLIDAY?' · Public holiday: '+HOLIDAY:''}`,W-L,18,{align:'right'});
   // KPIs
-  const k=[[R.length,'Rooms in report'],[assigned.length,'Rooms to clean'],[cnt(assigned,'Departure'),'Departures'],[cnt(assigned,'Linen change'),'Linen changes'],[cnt(assigned,'Dirty room'),'Dirty rooms'],[assigned.filter(turn).length,'Turnovers'],[R.filter(r=>r.ea!=null).length,'Arrivals expected'],[hn.length,'Housekeepers']];
+  const k=[[assigned.length,'Rooms to clean'],[cnt(assigned,'Departure'),'Departures'],[cnt(assigned,'Linen change'),'Linen changes'],[cnt(assigned,'Day cleaning'),'Day cleanings'],[cnt(assigned,'Dirty room'),'Dirty rooms'],[assigned.filter(turn).length,'Turnovers'],[R.filter(r=>r.ea!=null).length,'Arrivals expected'],[hm(minsSum(assigned)),'Estimated time']];
   let y=31;const kw=CW/k.length,kh=f(15);doc.setFillColor(...SOFT);doc.rect(L,y,CW,kh,'F');doc.setFillColor(...GREEN);doc.rect(L,y,CW,.6,'F');
-  k.forEach(([v,l],i)=>{const x=L+i*kw;if(i){doc.setDrawColor(...LINE);doc.setLineWidth(.2);doc.line(x,y+1.5,x,y+kh-1.5)}doc.setFont('helvetica','bold');doc.setFontSize(f(15));doc.setTextColor(...INK);doc.text(String(v),x+2.5,y+f(7.5));doc.setFont('helvetica','normal');doc.setFontSize(f(6.6));doc.setTextColor(...MUTE);doc.text(doc.splitTextToSize(l,kw-4),x+2.5,y+f(11.6))});
+  k.forEach(([v,l],i)=>{const x=L+i*kw;if(i){doc.setDrawColor(...LINE);doc.setLineWidth(.2);doc.line(x,y+1.5,x,y+kh-1.5)}doc.setFont('helvetica','bold');doc.setFontSize(f(typeof v==='string'?9.5:15));doc.setTextColor(...INK);doc.text(String(v),x+2.5,y+f(7.5));doc.setFont('helvetica','normal');doc.setFontSize(f(6.6));doc.setTextColor(...MUTE);doc.text(doc.splitTextToSize(l,kw-4),x+2.5,y+f(11.6))});
   y+=kh+f(7);
   const base={margin:{left:L,right:L,top:10,bottom:14},theme:'plain',styles:{font:'helvetica',fontSize:f(8.2),textColor:INK,cellPadding:{top:f(1.5),bottom:f(1.5),left:1.4,right:1.4},valign:'middle',overflow:'linebreak'},
    headStyles:{textColor:MUTE,fontStyle:'bold',fontSize:f(6.6),lineWidth:{bottom:.3},lineColor:INK},bodyStyles:{lineWidth:{bottom:.15},lineColor:LINE}};
   const h2=(t,yy)=>{doc.setFont('helvetica','bold');doc.setFontSize(f(11));doc.setTextColor(...INK);doc.text(t,L,yy);return yy+f(2.5)};
   y=h2('Assignments',y);
-  doc.autoTable({...base,startY:y,head:[['FLOOR','HOUSEKEEPER(S)','ROOMS','DEP.','LINEN','DIRTY','ROOMS TO CLEAN (* = turnover, clean first)','DONE']],
-   body:fg.map(h=>[h.name,h.who,h.rooms.length,cnt(h.rooms,'Departure'),cnt(h.rooms,'Linen change'),cnt(h.rooms,'Dirty room'),h.rooms.map(r=>r.room+(turn(r)?'*':'')).join(', '),'']),
-   foot:[['Total','',assigned.length,cnt(assigned,'Departure'),cnt(assigned,'Linen change'),cnt(assigned,'Dirty room'),'','']],
+  doc.autoTable({...base,startY:y,head:[['FLOOR','HOUSEKEEPER(S)','ROOMS','DEP.','LINEN','DAY','DIRTY','EST. TIME','ROOMS TO CLEAN (* = turnover, clean first)','DONE']],
+   body:fg.map(h=>[h.name,h.who,h.rooms.length,cnt(h.rooms,'Departure'),cnt(h.rooms,'Linen change'),cnt(h.rooms,'Day cleaning'),cnt(h.rooms,'Dirty room'),hm(minsSum(h.rooms)),h.rooms.map(r=>r.room+(turn(r)?'*':'')).join(', '),'']),
+   foot:[['Total','',assigned.length,cnt(assigned,'Departure'),cnt(assigned,'Linen change'),cnt(assigned,'Day cleaning'),cnt(assigned,'Dirty room'),hm(minsSum(assigned)),'','']],
    footStyles:{fillColor:SOFT,fontStyle:'bold',textColor:INK,lineWidth:{top:.3},lineColor:INK},
-   columnStyles:{0:{fontStyle:'bold',cellWidth:16},1:{cellWidth:30},2:{halign:'right',cellWidth:12,fontStyle:'bold'},3:{halign:'right',cellWidth:10},4:{halign:'right',cellWidth:11},5:{halign:'right',cellWidth:11},7:{cellWidth:14}},
-   didParseCell:d=>{if((d.section==='head'||d.section==='foot')&&d.column.index>=2&&d.column.index<=5)d.cell.styles.halign='right'},
-   didDrawCell:d=>{if(d.section==='body'&&d.column.index===7){doc.setDrawColor(...INK);doc.setLineWidth(.3);const s=f(4);doc.rect(d.cell.x+(d.cell.width-s)/2,d.cell.y+(d.cell.height-s)/2,s,s)}}});
+   columnStyles:{0:{fontStyle:'bold',cellWidth:15},1:{cellWidth:27},2:{halign:'right',cellWidth:12,fontStyle:'bold'},3:{halign:'right',cellWidth:10},4:{halign:'right',cellWidth:11},5:{halign:'right',cellWidth:9},6:{halign:'right',cellWidth:11},7:{halign:'right',cellWidth:21,fontStyle:'bold'},9:{cellWidth:13}},
+   didParseCell:d=>{if((d.section==='head'||d.section==='foot')&&d.column.index>=2&&d.column.index<=7)d.cell.styles.halign='right'},
+   didDrawCell:d=>{if(d.section==='body'&&d.column.index===9){doc.setDrawColor(...INK);doc.setLineWidth(.3);const s=f(4);doc.rect(d.cell.x+(d.cell.width-s)/2,d.cell.y+(d.cell.height-s)/2,s,s)}}});
   y=doc.lastAutoTable.finalY+f(7);
   y=h2('Priority rooms and special instructions',y);
   doc.autoTable({...base,startY:y,head:[['ROOM','HOUSEKEEPER','TASK','NOTES']],body:pri.length?pri:[['—','','','No priority rooms or special instructions today']],
    columnStyles:{0:{fontStyle:'bold',cellWidth:13},1:{cellWidth:24},2:{cellWidth:22}}});
   y=doc.lastAutoTable.finalY+f(7);
   y=h2('All rooms by floor',y);
-  const code=r=>r.da!=null?(r.ea!=null?'D*':'D'):r.hk==='Dirty'?'X':act(r)==='Stayover with linen change'?'L':r.ia!=null?'S':r.ea!=null?'A':'V';
+  const code=r=>r.da!=null?(r.ea!=null?'D*':'D'):r.hk==='Dirty'?'X':act(r)==='Stayover with linen change'?'L':act(r)==='Stayover'?'S':r.ia!=null?'H':r.ea!=null?'A':'V';
   const fls=[...new Set(R.map(r=>r.floor))].sort((a,b)=>a-b);
-  doc.autoTable({...base,startY:y,head:[['FLOOR','HOUSEKEEPER','ROOMS  (D departure, D* turnover, L linen change, X dirty, S stayover, A arrival, V vacant)']],
+  doc.autoTable({...base,startY:y,head:[['FLOOR','HOUSEKEEPER','ROOMS  (D departure, D* turnover, L linen change, S day cleaning, X dirty, H stayover on a holiday, A arrival, V vacant)']],
    body:fls.map(fl=>{const rs=R.filter(r=>r.floor===fl).sort((a,b)=>a.room-b.room);return [`Floor ${fl}`,flHK(fl).map(hkName).join(' + ')||'Not assigned',rs.map(r=>`${r.room} ${code(r)}`).join('   ')]}),
    styles:{...base.styles,fontSize:f(7.4)},columnStyles:{0:{fontStyle:'bold',cellWidth:16},1:{cellWidth:24}}});
   y=doc.lastAutoTable.finalY+f(6);
   doc.setFont('helvetica','normal');doc.setFontSize(f(7.6));doc.setTextColor(...MUTE);
-  const note=doc.splitTextToSize(`No cleaning task today: ${stay} regular stayovers and ${oth} clean or vacant rooms (listed above and on the task sheets). Cleaning tasks: departures, linen changes (guest's 4th, 8th, 12th… night; none on public holidays) and dirty rooms, assigned by floor (up to 2 people per floor), balanced by rooms to clean.`,CW);
+  const note=doc.splitTextToSize(`No cleaning task today: ${stay} stayovers and ${oth} clean or vacant rooms (listed above and on the task sheets). Estimated times per room: departure 20 min, dirty room 20 min, linen change 15 min (guest's 4th, 8th, 12th… night), day cleaning 12 min (other stayover nights). Stayovers are not cleaned on public holidays. Rooms are assigned by floor (up to 2 people per floor), balanced by rooms to clean.`,CW);
   doc.text(note,L,y);y+=note.length*f(3.3)+f(9);
   const sw=(CW-24)/3;['Prepared by','Supervisor check','Rooms released to reception at'].forEach((s,i)=>{const x=L+i*(sw+12);doc.setDrawColor(...INK);doc.setLineWidth(.3);doc.line(x,y,x+sw,y);doc.setFontSize(f(7.6));doc.setTextColor(...MUTE);doc.text(s,x,y+f(3.8))});
   y+=f(6);
