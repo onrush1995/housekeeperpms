@@ -1194,14 +1194,20 @@ async function makeReportPdf(){
  const drawSheet=(h,sc)=>{doc.addPage();band(false);h.rooms=h.all.filter(r=>needs(r));
   const fl=[...new Set(h.all.map(r=>r.floor))],one=sc<.66,sep=sc<.8?'  ·  ':'\n';
   doc.setFont('helvetica','bold');doc.setFontSize(22);doc.setTextColor(...INK);doc.text(h.name,L,31);
-  doc.setFontSize(h.who.length>24?11:14);doc.text(h.who,W-L,31,{align:'right'});doc.setFont('helvetica','normal');
-  doc.setFontSize(9.5);doc.setTextColor(...MUTE);doc.text([`${h.rooms.length} of ${h.all.length} rooms to clean`,cnt(h.rooms,'Departure')&&pl(cnt(h.rooms,'Departure'),'departure'),cnt(h.rooms,'Linen change')&&pl(cnt(h.rooms,'Linen change'),'linen change'),cnt(h.rooms,'Dirty room')&&pl(cnt(h.rooms,'Dirty room'),'dirty room')].filter(Boolean).join('  ·  '),L,37);
-  doc.setFont('helvetica','bold');doc.setTextColor(...INK);doc.text('Estimated time '+hm(minsSum(h.rooms)),W-L,37,{align:'right'});doc.setFont('helvetica','normal');doc.setFillColor(...GREEN);doc.rect(L,40,CW,.6,'F');
+  doc.setFontSize(h.who.length>24?11:14);doc.text(h.who,W-L,27,{align:'right'});
+  // estimated time, right-aligned on the summary line: big bold numbers, smaller units, small label before it
+  const em=Math.round(minsSum(h.rooms)),eh=Math.floor(em/60),en=em%60,parts=[];if(eh)parts.push([String(eh),24],[' h',13]);if(en||!eh)parts.push([(eh?'  ':'')+en,24],[' min',13]);
+  let ex=W-L;for(let i=parts.length-1;i>=0;i--){const [s,z]=parts[i];doc.setFont('helvetica','bold');doc.setFontSize(z);doc.setTextColor(...INK);ex-=doc.getTextWidth(s);doc.text(s,ex,39.5)}
+  doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...MUTE);const elab='ESTIMATED TIME';ex-=doc.getTextWidth(elab)+3.5;doc.text(elab,ex,39.5);
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(9.5);doc.setTextColor(...MUTE);let sline=[`${h.rooms.length} of ${h.all.length} rooms to clean`,cnt(h.rooms,'Departure')&&pl(cnt(h.rooms,'Departure'),'departure'),cnt(h.rooms,'Linen change')&&pl(cnt(h.rooms,'Linen change'),'linen change'),cnt(h.rooms,'Dirty room')&&pl(cnt(h.rooms,'Dirty room'),'dirty room')].filter(Boolean).join('  ·  ');
+  for(const z of [9.5,8.5,7.5]){doc.setFontSize(z);if(L+doc.getTextWidth(sline)+6<=ex)break}doc.text(sline,L,39.5);
+  doc.setFillColor(...GREEN);doc.rect(L,43,CW,.6,'F');
   const body=h.all.map(r=>{const g=[];if(r.da!=null)g.push(pp(r.da,r.dc).replace(' + 0','').replace(' + ','+')+' departing');if(r.ia!=null)g.push(pp(r.ia,r.ic).replace(' + 0','').replace(' + ','+')+' in house');if(r.ea!=null)g.push(pp(r.ea,r.ec).replace(' + 0','').replace(' + ','+')+' arriving');
    const n=[];if(turn(r))n.push('Turnover: clean first');if(r.instr)n.push(r.instr);if(r.detail)n.push(r.detail);if(r.note)n.push(r.note);if(r.ia!=null&&r.night)n.push(`Night ${r.night} of ${r.tot}`);
    const by='';return ['',one?`${r.room} ${r.type.replace(/^Green /,'')}`:`${r.room}\n${r.type.replace(/^Green /,'')}`,taskOf(r)+(by?(one?' · ':'\n')+by:''),g.join(sep),n.join(sep),minsOf(r)?minsOf(r)+' min':'','','']});
   const fs=Math.max(5.3,8.6*sc),pad=Math.max(.3,2*sc);
-  doc.autoTable({...tblBase,startY:44,margin:{...tblBase.margin,bottom:38},rowPageBreak:'avoid',head:[['DONE','ROOM','TASK','GUESTS','NOTES','EST.','TIME','INITIALS']],body,foot:[['','','','',{content:'Estimated total  '+hm(minsSum(h.rooms)),colSpan:2,styles:{halign:'right'}},'','']],footStyles:{fillColor:SOFT,textColor:INK,fontStyle:'bold',fontSize:Math.max(5.3,8.6*sc),lineWidth:{top:.35},lineColor:INK},showFoot:'lastPage',
+  doc.autoTable({...tblBase,startY:47,margin:{...tblBase.margin,bottom:38},rowPageBreak:'avoid',head:[['DONE','ROOM','TASK','GUESTS','NOTES','EST.','TIME','INITIALS']],body,foot:[['','','','',{content:'Estimated total  '+hm(minsSum(h.rooms)),colSpan:2,styles:{halign:'right'}},'','']],footStyles:{fillColor:SOFT,textColor:INK,fontStyle:'bold',fontSize:Math.max(5.3,8.6*sc),lineWidth:{top:.35},lineColor:INK},showFoot:'lastPage',
    styles:{...tblBase.styles,fontSize:fs,cellPadding:{top:pad,bottom:pad,left:1.6,right:1.6}},
    bodyStyles:{lineWidth:{bottom:.2},lineColor:LINE,minCellHeight:Math.max(3.7,11*sc)},
    columnStyles:{0:{cellWidth:12},1:{cellWidth:one?30:24},2:{cellWidth:26,fontStyle:'bold'},3:{cellWidth:one?30:27},4:{halign:'left'},5:{cellWidth:13,halign:'right'},6:{cellWidth:15},7:{cellWidth:18}},
