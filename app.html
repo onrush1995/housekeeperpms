@@ -609,6 +609,10 @@ tfoot td{background:var(--head);font-weight:700;border-bottom:0;font-variant-num
 <style>
 .staffbar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px}
 .staffbar form{display:flex;gap:8px;flex:1 1 280px}
+.rooms{border-top:1px solid var(--line);padding:14px 0}.rooms summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center;gap:10px}.rooms summary small{font-weight:400;color:var(--mute);font-size:12.5px}
+.rooms p{margin:6px 0 10px;font-size:13px;color:var(--mute);max-width:72ch}.rooms textarea{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);resize:vertical}
+.rooms .rbtn{display:flex;gap:12px;align-items:center;margin-top:8px}.rooms .rbtn span{font-size:13px;color:var(--mute)}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tl.Not,body.ed-on .tl.Not{border-style:dashed;opacity:.62;cursor:default;background:transparent;box-shadow:none}
 .staffbar input{flex:1;height:36px;border:1px solid var(--line);border-radius:6px;padding:0 10px;background:var(--card);font-size:16px}
 .staffbar :disabled{opacity:.5;cursor:default}
 .floors{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow-x:auto}.floors .ft td,.floors .ft th{vertical-align:middle}.floors .ft td.num,.floors .ft th.num{text-align:right}.floors p{padding:12px;margin:0}.floors .sp{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px}.floors .n1{width:56px;height:30px;border:1px solid var(--line);border-radius:5px;background:var(--card);padding:0 4px;font-size:14px}.over{color:var(--dirty);font-weight:700}
@@ -633,6 +637,10 @@ tfoot td{background:var(--head);font-weight:700;border-bottom:0;font-variant-num
     <form id="addf"><input id="newhk" maxlength="40" placeholder="Add a housekeeper" aria-label="Housekeeper name" autocomplete="off" disabled><button class="fbtn pri" type="submit" disabled>Add</button></form>
     <div class="auto"><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="fbtn" id="autob" disabled>Auto-assign floors</button><button type="button" class="fbtn" id="clrall" disabled>Clear all assignments</button></div><p id="autop">Splits departures, linen changes and dirty rooms that nobody has yet among the housekeepers, sharing them as equally as possible, with at most 2 floors per person.</p></div>
   </div>
+  <details class="rooms" id="roomsbox"><summary>Hotel rooms <small id="roomsn">none yet</small></summary>
+    <p>Every room on this list is shown on its floor, also when the Clock PMS+ report leaves it out. Rooms from each uploaded report are added by themselves; add the rest here, as numbers or ranges (for example <b>201-212, 301-312, 405</b>), and remove rooms the hotel doesn't have.</p>
+    <form id="roomsf"><label for="roomsta" class="sr">Hotel room numbers</label><textarea id="roomsta" rows="3" spellcheck="false" placeholder="201-212, 301-312" disabled></textarea><div class="rbtn"><button class="fbtn pri" type="submit" id="roomsave" disabled>Save rooms</button><span id="roomsmsg" role="status"></span></div></form>
+  </details>
   <div class="floors" id="floors"></div>
   <div class="cols" id="cols"></div>
 </section>
@@ -679,6 +687,13 @@ const fds=s=>{if(!s)return '';const[y,m,d]=s.split('-');return +d+' '+M[m-1]};
 const pp=(a,c)=>a==null?'':a+' + '+(c||0);
 const tot=(a,c)=>a==null?-1:a+(c||0);
 const sec=r=>'Floor '+r.floor;
+/* Hotel rooms: the Clock PMS+ report leaves some rooms out, so the board keeps its own list (learned from every
+   uploaded report, plus rooms typed in on the Housekeepers tab). Rooms on that list but not in today's report are shown
+   on their floor as "Not in report", with no task. */
+let KNOWN={list:[],loaded:false};
+const parseRooms=s=>{const out=new Set();String(s||'').split(/[\s,;]+/).forEach(p=>{const m=p.match(/^(\d{3,4})(?:[-–](\d{3,4}))?$/);if(!m)return;let a=+m[1],b=m[2]?+m[2]:a;if(b<a)[a,b]=[b,a];if(b-a>300)return;for(let n=a;n<=b;n++)out.add(n)});return out};
+const roomRanges=ns=>{const a=[...ns].sort((x,y)=>x-y),o=[];for(let i=0;i<a.length;i++){let j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;o.push(j>i?a[i]+'-'+a[j]:String(a[i]));i=j}return o.join(', ')};
+const missRows=()=>{if(!R.length)return [];const have=new Set(R.map(r=>r.room));return KNOWN.list.filter(n=>!have.has(n)).sort((a,b)=>a-b).map(n=>({room:n,floor:Math.floor(n/100),miss:true,occ:'Not in report',type:'',hk:'Not in report',da:null,dc:null,ia:null,ic:null,ea:null,ec:null,instr:null,detail:null,note:null,night:null,tot:null,guests:null,bk:null,company:null,_h:String(n)}))};
 const _t=new Date();let REPORT_DATE=`${_t.getFullYear()}-${String(_t.getMonth()+1).padStart(2,'0')}-${String(_t.getDate()).padStart(2,'0')}`,REPORT_META={file:'',at:0};const LINEN_EVERY=4,CAP=13;
 function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=(h+l-7*m+114)%31+1;return new Date(Date.UTC(y,mo-1,da))}
 const iso=d=>d.toISOString().slice(0,10);
@@ -771,8 +786,9 @@ function drawReport(rs){
  $('tf').innerHTML=`<tr><td></td><td>Rooms:</td><td></td><td></td><td></td><td data-l="Departures">${d[0]}</td><td data-l="In Hotel">${i[0]}</td><td data-l="Expected">${e[0]}</td></tr><tr><td></td><td>Guests:</td><td></td><td></td><td></td><td data-l="Departures">${d[1]}</td><td data-l="In Hotel">${i[1]}</td><td data-l="Expected">${e[1]}</td></tr>`;
 }
 function drawMonitor(rs){
+ if(!S.q&&!S.type&&!S.st&&!S.act&&!S.who&&!S.sum&&(!S.grp||S.grp==='sec'))rs=rs.concat(missRows().filter(r=>!S.sec||sec(r)===S.sec));
  const byR=[...rs].sort((a,b)=>a.room-b.room);let gs;if(S.grp)gs=groups(byR);else{const m=new Map();byR.forEach(r=>{m.has(sec(r))||m.set(sec(r),[]);m.get(sec(r)).push(r)});gs=[...m.entries()]}
- $('mon').innerHTML=rs.length?gs.map(([k,g])=>`<h2>${esc(k)}<small>${g.length} room${g.length===1?'':'s'} · ${g.filter(r=>cur(r)==='Dirty').length} dirty · ${g.filter(r=>['Clean','Inspected'].includes(cur(r))).length} ready</small></h2><div class="tiles">${g.map(r=>{const a=asg(r),s=cur(r);
+ $('mon').innerHTML=rs.length?gs.map(([k,g])=>`<h2>${esc(k)}<small>${g.length} room${g.length===1?'':'s'} · ${g.filter(r=>cur(r)==='Dirty').length} dirty · ${g.filter(r=>['Clean','Inspected'].includes(cur(r))).length} ready${g.some(r=>r.miss)?` · ${g.filter(r=>r.miss).length} not in report`:''}</small></h2><div class="tiles">${g.map(r=>{const a=asg(r),s=cur(r);if(r.miss)return `<div class="tl Not" role="img" aria-label="Room ${r.room}, not in today's report"><b>${r.room}</b><span class="st">Not in report</span><span class="wh">No task</span></div>`;
   return `<button type="button" class="tl ${s.split(' ')[0]}${sel.has(r.room)?' sel':''}" data-r="${r.room}" aria-label="Room ${r.room}, ${s}${a?', '+esc(a.who):''}"><b>${r.room}<span class="occ">${r.da!=null?'<i class="D">OUT</i>':''}${r.ia!=null?'<i class="S">IN</i>':''}${r.ea!=null?'<i class="A">EXP</i>':''}</span></b><span class="st">${esc(s)}</span>${act(r)==='Stayover with linen change'?'<span class="act a1" style="justify-self:start">Linen change</span>':''}<span class="wh">${a?esc(a.who):'—'}</span>${r.instr||r.detail||r.note?'<span class="nt" aria-hidden="true">!</span>':''}</button>`}).join('')}</div>`).join(''):`<p class="empty">${R.length?'No rooms match these filters.':'No report loaded yet. Press “Upload Clock PMS+ report” and choose the housekeeping PDF exported from Clock PMS+.'}</p>`;
 }
 function floorList(){const m={};R.forEach(r=>{const x=(m[r.floor]=m[r.floor]||{f:r.floor,all:0,need:[]});x.all++;if(needs(r))x.need.push(r)});return Object.values(m).sort((a,b)=>a.f-b.f)}
@@ -785,8 +801,8 @@ function drawDash(){
  const kp=[[R.length,'Rooms in report',`${R.filter(r=>r.ia!=null||r.ea!=null).length} occupied tonight`],[tc.length,'Rooms to clean',`${R.filter(r=>r.da!=null).length} departures · ${lin} linen · about ${hm(minsSum(tc))}`],[done,'Done',`${pct(done)}% of rooms to clean`],[ip,'In progress',''],[todo,'Not started',una?`${una} on floors with nobody`:'all floors assigned'],[R.filter(r=>cur(r)==='Dirty').length,'Dirty now',''],[turnR.length,'Turnovers','departure + arrival today'],[R.filter(r=>r.ea!=null).length,'Arrivals expected',`${R.reduce((s,r)=>s+(r.ea||0)+(r.ec||0),0)} guests`]];
  const fl=floorList(),mx=Math.max(1,...fl.map(x=>x.need.length));
  const C={dep:'var(--dep)',lin:'var(--stay)',dirty:'var(--dirty)',done:'var(--clean)',ip:'var(--prog)',todo:'var(--line)'};
- const floorRows=fl.map(x=>{const d=x.need.filter(r=>r.da!=null).length,l=x.need.filter(r=>act(r)==='Stayover with linen change').length,k=x.need.length-d-l,who=flHK(x.f).map(hkName).join(' + ')||'No housekeeper',so=R.filter(r=>r.floor===x.f&&r.ia!=null&&!needs(r)).length,va=R.filter(r=>r.floor===x.f&&r.occ==='Vacant'&&!needs(r)).length;
-  return `<div class="nm">Floor ${x.f}<small>${esc(who)}</small></div><div><div class="track" style="width:${x.need.length/mx*100}%" role="img" aria-label="Floor ${x.f}: ${d} departures, ${l} linen changes, ${k} dirty">${seg(d,x.need.length||1,C.dep,'Departures')}${seg(l,x.need.length||1,C.lin,'Linen changes')}${seg(k,x.need.length||1,C.dirty,'Dirty rooms')}</div><div class="sub" style="font-size:11.5px;margin-top:3px">${so} stayovers, ${va} vacant: no task</div></div><div class="v">${x.need.length}</div>`}).join('');
+ const floorRows=fl.map(x=>{const d=x.need.filter(r=>r.da!=null).length,l=x.need.filter(r=>act(r)==='Stayover with linen change').length,k=x.need.length-d-l,who=flHK(x.f).map(hkName).join(' + ')||'No housekeeper',so=R.filter(r=>r.floor===x.f&&r.ia!=null&&!needs(r)).length,va=R.filter(r=>r.floor===x.f&&r.occ==='Vacant'&&!needs(r)).length,mi=missRows().filter(r=>r.floor===x.f).length;
+  return `<div class="nm">Floor ${x.f}<small>${esc(who)}</small></div><div><div class="track" style="width:${x.need.length/mx*100}%" role="img" aria-label="Floor ${x.f}: ${d} departures, ${l} linen changes, ${k} dirty">${seg(d,x.need.length||1,C.dep,'Departures')}${seg(l,x.need.length||1,C.lin,'Linen changes')}${seg(k,x.need.length||1,C.dirty,'Dirty rooms')}</div><div class="sub" style="font-size:11.5px;margin-top:3px">${so} stayovers, ${va} vacant${mi?`, ${mi} not in report`:''}: no task</div></div><div class="v">${x.need.length}</div>`}).join('');
  const ppl=HK.map(h=>{const rs=R.filter(r=>asg(r)?.hks.includes(h.id)),fls=[...new Set(rs.map(r=>r.floor))].concat(Object.keys(FL).map(Number).filter(f=>flHK(f).includes(h.id))).filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b),dn=rs.filter(r=>['Done','Inspected'].includes(stOf(r))).length,p=rs.filter(r=>stOf(r)==='In progress').length;return {h,rs,fls,dn,p}});
  const pmx=Math.max(1,...ppl.map(x=>x.rs.length));
  const pplRows=ppl.length?ppl.map(({h,rs,fls,dn,p})=>`<div class="nm">${esc(h.name)}<small>${fls.length?'Floor'+(fls.length>1?'s ':' ')+fls.join(', '):'No floor yet'}${fls.some(f=>flHK(f).length>1)?' (shared)':''}</small></div><div><div class="track" style="width:${rs.length/pmx*100}%;background:${rs.length?'var(--head)':'transparent'};border-radius:3px" role="img" aria-label="${esc(h.name)}: ${dn} done, ${p} in progress of ${rs.length}">${seg(dn,rs.length||1,C.done,'Done')}${seg(p,rs.length||1,C.ip,'In progress')}</div></div><div class="v">${dn}/${rs.length}</div>`).join(''):'<p class="sub">Add housekeepers in the Housekeepers tab.</p>';
@@ -923,6 +939,7 @@ $('q').addEventListener('input',e=>{S.q=e.target.value;draw()});
 $('reset').addEventListener('click',()=>{S={...blank,tab:S.tab,sort:S.sort,dir:S.dir};draw()});
 $('bgo').addEventListener('click',async()=>{const v=$('bwho').value,rs=[...sel];$('bgo').disabled=true;status('Saving…');await Promise.all(rs.map(n=>setAsg(n,v,v&&AS[n]?.hk===v?AS[n].status:'To do')));sel.clear();$('bgo').disabled=false;status(SAVED(),1);draw()});
 $('bclr').addEventListener('click',()=>{sel.clear();draw()});
+$('roomsf').addEventListener('submit',async e=>{e.preventDefault();if(!db||!canWrite)return;const v=$('roomsta').value,s=parseRooms(v),msg=$('roomsmsg');if(v.trim()&&!s.size){msg.textContent='No room numbers found. Use numbers like 201 or ranges like 201-212.';return}try{await db.doc('rooms/known').set({list:[...s].sort((a,b)=>a-b),at:Date.now()});msg.textContent=`Saved: ${s.size} rooms.`;$('roomsta').blur();drawRooms()}catch(err){msg.textContent='Could not save: '+(err&&err.message||'not allowed')}});
 $('addf').addEventListener('submit',async e=>{e.preventDefault();const nm=$('newhk').value.trim().replace(/\s+/g,' ');if(!nm||!db)return;
  if(HK.some(h=>h.name.toLowerCase()===nm.toLowerCase())){status(nm+' is already on the list.');return}
  try{await db.doc('housekeepers/h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)).set({name:nm,at:Date.now()});$('newhk').value=''}catch(err){status('Could not add: '+(err&&err.message||'not allowed'))}});
@@ -1103,12 +1120,14 @@ $('modal').addEventListener('click',async e=>{const b=e.target.closest('[data-m]
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modal').hidden){pending=null;closeM()}});
 const validRows=a=>Array.isArray(a)&&a.length>0&&a.length<3000&&a.every(r=>Array.isArray(r)&&r.length===24&&Number.isInteger(r[0])&&Number.isInteger(r[1]));
 function applyReport(rep){if(!rep||!/^\d{4}-\d\d-\d\d$/.test(rep.date)||!validRows(rep.rooms))return false;
- REPORT_DATE=rep.date;REPORT_META={file:String(rep.file||''),at:+rep.at||0};R=rep.rooms.map(mapRow);sel.clear();if(openRoom&&!R.some(r=>r.room===openRoom))closeD();setupReport();draw();drawPeople();return true}
+ REPORT_DATE=rep.date;REPORT_META={file:String(rep.file||''),at:+rep.at||0};R=rep.rooms.map(mapRow);sel.clear();if(openRoom&&!R.some(r=>r.room===openRoom))closeD();setupReport();draw();drawPeople();learnRooms();drawRooms();return true}
+function learnRooms(){if(!db||!canWrite||!KNOWN.loaded||!R.length)return;const s=new Set(KNOWN.list),add=R.map(r=>r.room).filter(n=>!s.has(n));if(!add.length)return;db.doc('rooms/known').set({list:[...s,...add].sort((a,b)=>a-b),at:Date.now()}).catch(()=>{})}
+function drawRooms(){const ta=$('roomsta');if(!ta)return;if(document.activeElement!==ta)ta.value=roomRanges(KNOWN.list);const m=missRows().length;$('roomsn').textContent=KNOWN.list.length?`${KNOWN.list.length} rooms${R.length?` · ${m} not in today's report`:''}`:'none yet';ta.disabled=$('roomsave').disabled=!db||!canWrite}
 const JSPDF='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',AUTOT='https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js';
 let jsReady=null;
 const getJsPdf=()=>jsReady||(jsReady=(async()=>{if(!window.jspdf)await loadScript(JSPDF);if(!(window.jspdf&&window.jspdf.jsPDF&&window.jspdf.jsPDF.API.autoTable))await loadScript(AUTOT);return window.jspdf.jsPDF})().catch(e=>{jsReady=null;throw e}));
-const taskOf=r=>{if(r.da!=null)return 'Departure';if(r.hk==='Dirty')return 'Dirty room';const a=act(r);if(a==='Stayover with linen change')return 'Linen change';if(a==='Stayover')return 'Stayover';if(a==='Arrival check')return 'Arrival check';if(a&&a.startsWith('No cleaning'))return 'No cleaning';return 'Vacant'};
-const TCOL={'Departure':[[251,229,211],[138,60,12]],'Linen change':[[220,236,251],[11,74,128]],'Dirty room':[[249,220,216],[140,29,18]],'Stayover':[[238,241,244],[29,38,51]],'Arrival check':[[230,245,235],[31,122,90]],'Vacant':[[248,249,250],[95,107,122]],'No cleaning':[[248,249,250],[95,107,122]]};
+const taskOf=r=>{if(r.miss)return 'Not in report';if(r.da!=null)return 'Departure';if(r.hk==='Dirty')return 'Dirty room';const a=act(r);if(a==='Stayover with linen change')return 'Linen change';if(a==='Stayover')return 'Stayover';if(a==='Arrival check')return 'Arrival check';if(a&&a.startsWith('No cleaning'))return 'No cleaning';return 'Vacant'};
+const TCOL={'Not in report':[[248,249,250],[140,148,158]],'Departure':[[251,229,211],[138,60,12]],'Linen change':[[220,236,251],[11,74,128]],'Dirty room':[[249,220,216],[140,29,18]],'Stayover':[[238,241,244],[29,38,51]],'Arrival check':[[230,245,235],[31,122,90]],'Vacant':[[248,249,250],[95,107,122]],'No cleaning':[[248,249,250],[95,107,122]]};
 async function makeReportPdf(){
  const jsPDF=await getJsPdf();
  const doc=new jsPDF({unit:'mm',format:'a4'}),W=210,H=297,L=18,CW=W-36;
@@ -1170,7 +1189,7 @@ async function makeReportPdf(){
  doc.setDrawColor(...INK);doc.setLineWidth(.3);doc.line(L,y+12,L+sw,y+12);doc.line(L+sw+12,y+12,W-L,y+12);doc.setFontSize(7.5);doc.text('Name, signature and date',L,y+16);doc.text('Name, signature and date',L+sw+12,y+16);
  // ---- sheets
  big2='Floor task sheet';
- const sheets=[...new Set(R.map(r=>r.floor))].sort((a,b)=>a-b).map(f=>{const hs=flHK(f);return {name:`Floor ${f}`,who:hs.length?hs.map(hkName).join(' + '):'No housekeeper yet',shared:hs.length>1,all:R.filter(r=>r.floor===f).sort((a,b)=>a.room-b.room)}});
+ const ALL=R.concat(missRows()),sheets=[...new Set(ALL.map(r=>r.floor))].sort((a,b)=>a-b).map(f=>{const hs=flHK(f);return {name:`Floor ${f}`,who:hs.length?hs.map(hkName).join(' + '):'No housekeeper yet',shared:hs.length>1,all:ALL.filter(r=>r.floor===f).sort((a,b)=>a.room-b.room)}});
  const pl=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
  const drawSheet=(h,sc)=>{doc.addPage();band(false);h.rooms=h.all.filter(r=>needs(r));
   const fl=[...new Set(h.all.map(r=>r.floor))],one=sc<.66,sep=sc<.8?'  ·  ':'\n';
@@ -1257,10 +1276,10 @@ async function makeDailyPdf(){
    columnStyles:{0:{fontStyle:'bold',cellWidth:13},1:{cellWidth:24},2:{cellWidth:22}}});
   y=doc.lastAutoTable.finalY+f(7);
   y=h2('All rooms by floor',y);
-  const code=r=>r.da!=null?(r.ea!=null?'D*':'D'):r.hk==='Dirty'?'X':act(r)==='Stayover with linen change'?'L':r.ia!=null?'S':r.ea!=null?'A':'V';
-  const fls=[...new Set(R.map(r=>r.floor))].sort((a,b)=>a-b);
-  doc.autoTable({...base,startY:y,head:[['FLOOR','HOUSEKEEPER','ROOMS  (D departure, D* turnover, L linen change, X dirty, S stayover, A arrival, V vacant)']],
-   body:fls.map(fl=>{const rs=R.filter(r=>r.floor===fl).sort((a,b)=>a.room-b.room);return [`Floor ${fl}`,flHK(fl).map(hkName).join(' + ')||'Not assigned',rs.map(r=>`${r.room} ${code(r)}`).join('   ')]}),
+  const code=r=>r.miss?'N':r.da!=null?(r.ea!=null?'D*':'D'):r.hk==='Dirty'?'X':act(r)==='Stayover with linen change'?'L':r.ia!=null?'S':r.ea!=null?'A':'V';
+  const ALL=R.concat(missRows()),fls=[...new Set(ALL.map(r=>r.floor))].sort((a,b)=>a-b);
+  doc.autoTable({...base,startY:y,head:[['FLOOR','HOUSEKEEPER','ROOMS  (D departure, D* turnover, L linen change, X dirty, S stayover, A arrival, V vacant, N not in report)']],
+   body:fls.map(fl=>{const rs=ALL.filter(r=>r.floor===fl).sort((a,b)=>a.room-b.room);return [`Floor ${fl}`,flHK(fl).map(hkName).join(' + ')||'Not assigned',rs.map(r=>`${r.room} ${code(r)}`).join('   ')]}),
    styles:{...base.styles,fontSize:f(7.4)},columnStyles:{0:{fontStyle:'bold',cellWidth:16},1:{cellWidth:24}}});
   y=doc.lastAutoTable.finalY+f(6);
   doc.setFont('helvetica','normal');doc.setFontSize(f(7.6));doc.setTextColor(...MUTE);
@@ -1301,6 +1320,7 @@ function startData(c){db=c;canWrite=true;loaded=false;let got=0;const denied=err
  const ready=()=>{if(++got===2){loaded=true;status(SAVED(),1);$('addf').querySelectorAll('input,button').forEach(x=>x.disabled=!canWrite);draw()}};
  unsubs.push(db.collection('housekeepers').onSnapshot(s=>{HK=s.docs.map(d=>({id:d.id,name:String(d.data().name||''),at:+d.data().at||0})).sort((a,b)=>a.at-b.at||a.name.localeCompare(b.name,'fi'));drawPeople();draw();if(!s.metadata?.fromCache&&!ready.h){ready.h=1;ready()}},err=>fail('housekeepers',err)));
  unsubs.push(db.collection('report').onSnapshot(s=>{const d=s.docs.find(x=>x.id==='current');if(!d)return;const x=d.data()||{};if(String(x.date)===REPORT_DATE&&+x.at===REPORT_META.at)return;let rooms=null;try{rooms=JSON.parse(String(x.json||''))}catch(e){}applyReport({date:String(x.date||''),file:x.file,at:x.at,rooms})},()=>{}));
+ unsubs.push(db.collection('rooms').onSnapshot(s=>{const d=s.docs.find(x=>x.id==='known'),x=d?d.data()||{}:{};KNOWN={list:Array.isArray(x.list)?[...new Set(x.list.filter(n=>Number.isInteger(n)&&n>=100&&n<10000))].sort((a,b)=>a-b):[],loaded:true};learnRooms();drawRooms();draw()},()=>{}));
  unsubs.push(db.collection('floors').onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data(),f=+(x.floor||d.id);if(f)m[f]={hk:String(x.hk||''),hk2:String(x.hk2||''),n1:Number.isInteger(x.n1)?x.n1:null}});FL=m;draw()},()=>{}));
  unsubs.push(db.collection('assign').onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data(),n=+(x.room||d.id);if(n)m[n]={room:n,hk:String(x.hk||''),status:TASKS.includes(x.status)?x.status:'To do'}});AS=m;draw();if(!s.metadata?.fromCache&&!ready.a){ready.a=1;ready()}},err=>fail('assignments',err)));
 }
