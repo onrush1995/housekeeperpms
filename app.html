@@ -611,7 +611,7 @@ tfoot td{background:var(--head);font-weight:700;border-bottom:0;font-variant-num
 .staffbar form{display:flex;gap:8px;flex:1 1 280px}
 .rooms{border-top:1px solid var(--line);padding:14px 0}.rooms summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center;gap:10px}.rooms summary small{font-weight:400;color:var(--mute);font-size:12.5px}
 .rooms p{margin:6px 0 10px;font-size:13px;color:var(--mute);max-width:72ch}.rooms textarea{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);resize:vertical}
-.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 18px;max-width:900px}.tgrid label{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.tgrid input{width:76px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);text-align:right}.tgrid .no{color:var(--red);font-size:12px}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 18px;max-width:900px}.tgrid label{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.tgrid input{width:76px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);text-align:right}.tgrid .no{color:var(--red);font-size:12px}.tgrid .tm{display:inline-block;min-width:56px;color:var(--mute);font-size:12.5px}
 .rooms .rbtn{display:flex;gap:12px;align-items:center;margin-top:8px}.rooms .rbtn span{font-size:13px;color:var(--mute)}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .tl.Not,body.ed-on .tl.Not{border-style:dashed;opacity:.62;cursor:default;background:transparent;box-shadow:none}
 .staffbar input{flex:1;height:36px;border:1px solid var(--line);border-radius:6px;padding:0 10px;background:var(--card);font-size:16px}
@@ -639,7 +639,7 @@ tfoot td{background:var(--head);font-weight:700;border-bottom:0;font-variant-num
     <div class="auto"><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="fbtn" id="autob" disabled>Auto-assign floors</button><button type="button" class="fbtn" id="clrall" disabled>Clear all assignments</button></div><p id="autop">Splits departures, linen changes and dirty rooms that nobody has yet among the housekeepers, sharing them as equally as possible, with at most 2 floors per person.</p></div>
   </div>
   <details class="rooms" id="timebox"><summary>Cleaning time per room type <small id="timen"></small></summary>
-    <p>Hours per room, the same for a departure (D) or a stayover (S); 60 minutes = 1,00 h. Every room type in the uploaded report is listed. The times start from the hotel's sheet (Single 0,25 · Twin 0,30 · Twin+K 0,36 · Twin+1 0,36 · Studio 0,58); change any of them and save.</p>
+    <p>Hours per room as on the hotel's sheet (0,25 h = 15 min), the same for a departure (D) or a stayover (S); the reports show them in minutes. Every room type in the uploaded report is listed. The times start from the hotel's sheet (Single 0,25 · Twin 0,30 · Twin+K 0,36 · Twin+1 0,36 · Studio 0,58); change any of them and save.</p>
     <form id="timef"><div class="tgrid" id="tgrid"></div><div class="rbtn"><button class="fbtn pri" type="submit" id="timesave" disabled>Save times</button><span id="timemsg" role="status"></span></div></form>
   </details>
   <details class="rooms" id="roomsbox"><summary>Hotel rooms <small id="roomsn">none yet</small></summary>
@@ -738,7 +738,8 @@ const guessH=s=>{const k=typeKey(s).toLowerCase().replace(/\s+/g,'');if(/studio/
 const typeOrd=s=>{const k=typeKey(s).toLowerCase().replace(/\s+/g,'');return /^single/.test(k)?0:/^twin\+?k|kitchen/.test(k)?2:/^twin\+1|extra/.test(k)?3:/^twin/.test(k)?1:/studio/.test(k)?4:9};
 const byType=(a,b)=>typeOrd(a)-typeOrd(b)||a.localeCompare(b);
 const typeH=s=>{const v=TIMES.map[typeKey(s)];return typeof v==='number'&&v>=0&&v<5?v:guessH(s)};
-const minsOf=r=>!needs(r)?0:Math.round((typeH(r.type)||0)*600)/10;
+const minsOf=r=>!needs(r)?0:Math.round((typeH(r.type)||0)*60);
+const tmin=h=>h==null?'not set':Math.round(h*60)+' min';
 const fh=h=>(Math.round(h*100)/100).toFixed(2).replace('.',',')+' h';
 const kindOf=r=>r.da!=null||r.hk==='Dirty'?'D':'S';
 const minsSum=rs=>rs.reduce((s,r)=>s+minsOf(r),0);
@@ -952,6 +953,7 @@ $('q').addEventListener('input',e=>{S.q=e.target.value;draw()});
 $('reset').addEventListener('click',()=>{S={...blank,tab:S.tab,sort:S.sort,dir:S.dir};draw()});
 $('bgo').addEventListener('click',async()=>{const v=$('bwho').value,rs=[...sel];$('bgo').disabled=true;status('Saving…');await Promise.all(rs.map(n=>setAsg(n,v,v&&AS[n]?.hk===v?AS[n].status:'To do')));sel.clear();$('bgo').disabled=false;status(SAVED(),1);draw()});
 $('bclr').addEventListener('click',()=>{sel.clear();draw()});
+$('timef').addEventListener('input',e=>{const i=e.target.closest('input[data-k]');if(!i)return;const n=+i.value.trim().replace(',','.'),s=i.parentElement.querySelector('.tm');if(s)s.textContent=i.value.trim()&&isFinite(n)&&n>=0&&n<5?'= '+Math.round(n*60)+' min':''});
 $('timef').addEventListener('submit',async e=>{e.preventDefault();if(!db||!canWrite)return;const msg=$('timemsg'),m={...TIMES.map};let bad='';
  $('tgrid').querySelectorAll('input[data-k]').forEach(i=>{const v=i.value.trim().replace(',','.');if(v===''){delete m[i.dataset.k];return}const n=+v;if(!isFinite(n)||n<0||n>=5){bad=i.dataset.k;return}m[i.dataset.k]=Math.round(n*100)/100});
  if(bad){msg.textContent=`Check the time for ${bad}: use hours like 0,25.`;return}
@@ -1141,7 +1143,7 @@ function applyReport(rep){if(!rep||!/^\d{4}-\d\d-\d\d$/.test(rep.date)||!validRo
 function learnRooms(){if(!db||!canWrite||!KNOWN.loaded||!R.length)return;const s=new Set(KNOWN.list),add=R.map(r=>r.room).filter(n=>!s.has(n));if(!add.length)return;db.doc('rooms/known').set({list:[...s,...add].sort((a,b)=>a-b),at:Date.now()}).catch(()=>{})}
 function typesNow(){return [...new Set(R.map(r=>typeKey(r.type)).filter(Boolean).concat(Object.keys(TIMES.map)))].sort(byType)}
 function drawTimes(){const g=$('tgrid');if(!g||g.contains(document.activeElement))return;const ts=typesNow(),dis=!db||!canWrite;
- g.innerHTML=ts.length?ts.map((k,i)=>{const h=typeH(k);return `<label for="tt${i}"><span>${esc(k)}${h==null?' <span class="no">not set</span>':''}</span><span><input id="tt${i}" data-k="${esc(k)}" inputmode="decimal" value="${h==null?'':h.toFixed(2).replace('.',',')}" placeholder="0,30" ${dis?'disabled':''}> h</span></label>`}).join(''):'<p>Upload a report to see its room types.</p>';
+ g.innerHTML=ts.length?ts.map((k,i)=>{const h=typeH(k);return `<label for="tt${i}"><span>${esc(k)}${h==null?' <span class="no">not set</span>':''}</span><span><input id="tt${i}" data-k="${esc(k)}" inputmode="decimal" value="${h==null?'':h.toFixed(2).replace('.',',')}" placeholder="0,30" ${dis?'disabled':''}> h <small class="tm">${h==null?'':'= '+tmin(h)}</small></span></label>`}).join(''):'<p>Upload a report to see its room types.</p>';
  const miss=ts.filter(k=>typeH(k)==null).length;$('timen').textContent=ts.length?`${ts.length} room types${miss?` · ${miss} without a time`:''}`:'';$('timesave').disabled=dis||!ts.length}
 function drawRooms(){const ta=$('roomsta');if(!ta)return;if(document.activeElement!==ta)ta.value=roomRanges(KNOWN.list);const m=missRows().length;$('roomsn').textContent=KNOWN.list.length?`${KNOWN.list.length} rooms${R.length?` · ${m} not in today's report`:''}`:'none yet';ta.disabled=$('roomsave').disabled=!db||!canWrite}
 const JSPDF='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',AUTOT='https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js';
@@ -1192,7 +1194,7 @@ async function makeReportPdf(){
   columnStyles:{0:{fontStyle:'bold',cellWidth:32},2:{halign:'right',cellWidth:14},3:{halign:'right',cellWidth:12},4:{halign:'right',cellWidth:13},5:{halign:'right',cellWidth:13},6:{halign:'right',cellWidth:24,fontStyle:'bold'}},
   didParseCell:d=>{if(d.section==='head'&&d.column.index>=2)d.cell.styles.halign='right'}});
  y=doc.lastAutoTable.finalY+5;doc.setFont('helvetica','normal');doc.setFontSize(7.8);doc.setTextColor(...MUTE);
- const tnote='Time per room by room type, the same for a departure or a stayover: '+[...new Set(assigned.map(r=>typeKey(r.type)))].sort(byType).map(k=>k+' '+(typeH(k)==null?'not set':fh(typeH(k)))).join(', ')+'. 60 minutes = 1,00 h. On a shared floor the time is split evenly between the two housekeepers. Breaks and travel between floors are not included.';
+ const tnote='Time per room by room type, the same for a departure or a stayover: '+[...new Set(assigned.map(r=>typeKey(r.type)))].sort(byType).map(k=>k+' '+tmin(typeH(k))).join(', ')+'. On a shared floor the time is split evenly between the two housekeepers. Breaks and travel between floors are not included.';
  const tl=doc.splitTextToSize(tnote,CW);doc.text(tl,L,y);y+=tl.length*3.4+9;
  // ---- rooms by type and floor, D (departure or dirty room) and S (stayover), with hours: the hotel's paper sheet
  const ty=[...new Set(assigned.map(r=>typeKey(r.type)))].sort(byType);
@@ -1200,10 +1202,10 @@ async function makeReportPdf(){
   if(y>220){doc.addPage();band(false);y=24}
   y=h2('Rooms by type and floor (D = departure or dirty room, S = stayover)',y);
   const fls=[...new Set(assigned.map(r=>r.floor))].sort((a,b)=>a-b),cell=(rs,k,s)=>rs.filter(r=>typeKey(r.type)===k&&kindOf(r)===s).length||'';
-  const hrs=rs=>fh(minsSum(rs)/60),body=fls.map(f=>{const rs=assigned.filter(r=>r.floor===f);return [f+'.',...ty.flatMap(k=>[cell(rs,k,'D'),cell(rs,k,'S')]),hrs(rs)]});
+  const hrs=rs=>hm(minsSum(rs)),body=fls.map(f=>{const rs=assigned.filter(r=>r.floor===f);return [f+'.',...ty.flatMap(k=>[cell(rs,k,'D'),cell(rs,k,'S')]),hrs(rs)]});
   const fs=ty.length>6?6.6:ty.length>4?7.4:8.2,tw=Math.max(9,Math.min(16,(CW-14-22)/(ty.length*2)));
   doc.autoTable({...tblBase,startY:y,styles:{...tblBase.styles,fontSize:fs,halign:'center'},
-   head:[[{content:'FLOOR',rowSpan:2,styles:{halign:'left',valign:'bottom'}},...ty.map(k=>({content:k+'  '+(typeH(k)==null?'?':fh(typeH(k))),colSpan:2,styles:{halign:'center'}})),{content:'HOURS',rowSpan:2,styles:{halign:'right',valign:'bottom'}}],ty.flatMap(()=>['D','S'])],
+   head:[[{content:'FLOOR',rowSpan:2,styles:{halign:'left',valign:'bottom'}},...ty.map(k=>({content:k+'  '+(typeH(k)==null?'?':tmin(typeH(k))),colSpan:2,styles:{halign:'center'}})),{content:'TIME',rowSpan:2,styles:{halign:'right',valign:'bottom'}}],ty.flatMap(()=>['D','S'])],
    body,foot:[['T:',...ty.flatMap(k=>[cell(assigned,k,'D'),cell(assigned,k,'S')]),hrs(assigned)]],
    footStyles:{fillColor:SOFT,textColor:INK,fontStyle:'bold',lineWidth:{top:.5},lineColor:INK,halign:'center'},
    columnStyles:Object.assign({0:{fontStyle:'bold',halign:'left',cellWidth:14},[ty.length*2+1]:{halign:'right',fontStyle:'bold',cellWidth:22}},...ty.flatMap((k,i)=>[{[1+i*2]:{cellWidth:tw}},{[2+i*2]:{cellWidth:tw}}])),
@@ -1246,7 +1248,7 @@ async function makeReportPdf(){
   doc.setFillColor(...GREEN);doc.rect(L,43,CW,.6,'F');
   const body=h.all.map(r=>{const g=[];if(r.da!=null)g.push(pp(r.da,r.dc).replace(' + 0','').replace(' + ','+')+' departing');if(r.ia!=null)g.push(pp(r.ia,r.ic).replace(' + 0','').replace(' + ','+')+' in house');if(r.ea!=null)g.push(pp(r.ea,r.ec).replace(' + 0','').replace(' + ','+')+' arriving');
    const n=[];if(turn(r))n.push('Turnover: clean first');if(r.instr)n.push(r.instr);if(r.detail)n.push(r.detail);if(r.note)n.push(r.note);if(r.ia!=null&&r.night)n.push(`Night ${r.night} of ${r.tot}`);
-   const by='';return ['',one?`${r.room} ${r.type.replace(/^Green /,'')}`:`${r.room}\n${r.type.replace(/^Green /,'')}`,taskOf(r)+(by?(one?' · ':'\n')+by:''),g.join(sep),n.join(sep),minsOf(r)?fh(minsOf(r)/60):'','','']});
+   const by='';return ['',one?`${r.room} ${r.type.replace(/^Green /,'')}`:`${r.room}\n${r.type.replace(/^Green /,'')}`,taskOf(r)+(by?(one?' · ':'\n')+by:''),g.join(sep),n.join(sep),minsOf(r)?minsOf(r)+' min':'','','']});
   const fs=Math.max(5.3,8.6*sc),pad=Math.max(.3,2*sc);
   doc.autoTable({...tblBase,startY:47,margin:{...tblBase.margin,bottom:38},rowPageBreak:'avoid',head:[['DONE','ROOM','TASK','GUESTS','NOTES','EST.','TIME','INITIALS']],body,foot:[['','','','',{content:'Estimated total  '+hm(minsSum(h.rooms)),colSpan:2,styles:{halign:'right'}},'','']],footStyles:{fillColor:SOFT,textColor:INK,fontStyle:'bold',fontSize:Math.max(5.3,8.6*sc),lineWidth:{top:.35},lineColor:INK},showFoot:'lastPage',
    styles:{...tblBase.styles,fontSize:fs,cellPadding:{top:pad,bottom:pad,left:1.6,right:1.6}},
@@ -1330,7 +1332,7 @@ async function makeDailyPdf(){
    styles:{...base.styles,fontSize:f(7.4)},columnStyles:{0:{fontStyle:'bold',cellWidth:16},1:{cellWidth:24}}});
   y=doc.lastAutoTable.finalY+f(6);
   doc.setFont('helvetica','normal');doc.setFontSize(f(7.6));doc.setTextColor(...MUTE);
-  const note=doc.splitTextToSize(`No cleaning task today: ${stay} regular stayovers and ${oth} clean or vacant rooms (listed above and on the task sheets). Estimated time per room by room type (${[...new Set(assigned.map(r=>typeKey(r.type)))].sort(byType).map(k=>k+' '+(typeH(k)==null?'not set':fh(typeH(k)))).join(', ')}; 60 min = 1,00 h). Linen change on the guest's 4th, 8th, 12th… night; none on public holidays. Rooms are assigned by floor (up to 2 people per floor), balanced by rooms to clean.`,CW);
+  const note=doc.splitTextToSize(`No cleaning task today: ${stay} regular stayovers and ${oth} clean or vacant rooms (listed above and on the task sheets). Estimated time per room by room type (${[...new Set(assigned.map(r=>typeKey(r.type)))].sort(byType).map(k=>k+' '+tmin(typeH(k))).join(', ')}). Linen change on the guest's 4th, 8th, 12th… night; none on public holidays. Rooms are assigned by floor (up to 2 people per floor), balanced by rooms to clean.`,CW);
   doc.text(note,L,y);y+=note.length*f(3.3)+f(9);
   const sw=(CW-24)/3;['Prepared by','Supervisor check','Rooms released to reception at'].forEach((s,i)=>{const x=L+i*(sw+12);doc.setDrawColor(...INK);doc.setLineWidth(.3);doc.line(x,y,x+sw,y);doc.setFontSize(f(7.6));doc.setTextColor(...MUTE);doc.text(s,x,y+f(3.8))});
   y+=f(6);
