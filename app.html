@@ -480,6 +480,16 @@ body.ed-on .crumb .acts .fbtn:disabled{opacity:.55;cursor:progress}
 .mbox{background:var(--card);border-radius:10px;max-width:520px;width:100%;box-shadow:0 20px 50px #0006;overflow:hidden}
 .mbox h2{margin:0;padding:14px 18px;background:var(--head);border-bottom:1px solid var(--line);font-size:16px}
 .mb{padding:16px 18px;display:grid;gap:12px}
+.pbox{width:min(760px,95vw);max-height:92vh;display:flex;flex-direction:column}.pbox .mb{overflow:auto;gap:18px}
+.pbox fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}.pbox legend{font-weight:700;font-size:15px;padding:0;margin-bottom:6px}.pbox legend small,.pbox .ph{font-weight:400;color:var(--mute);font-size:12.5px}
+.pchips{display:flex;flex-wrap:wrap;gap:8px}.pchips label{display:inline-flex!important;align-items:center!important;gap:8px;min-height:40px;padding:0 14px 0 8px;border:1px solid var(--line);border-radius:999px;cursor:pointer;font-size:14px!important}
+.pchips label:has(input:checked){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}.pchips input{margin:0!important;flex:none}.pchips .av,.pded .av{flex:none}
+.pcap{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.pcap .ph{flex:1 1 260px}.pcap input{width:84px;font:inherit;font-size:18px;font-weight:700;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);text-align:right}
+.pded{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px 16px}.pded label{display:flex!important;align-items:center!important;justify-content:space-between;gap:10px;font-size:14px!important;padding:4px 0;border-bottom:1px solid var(--line)}
+.pded select{font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:180px;flex:none}.pded label>span{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.pprev{width:100%;border-collapse:collapse;font-size:14px}.pprev th{text-align:left;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+.pprev td{padding:8px;border-bottom:1px solid var(--line)}.pprev .num{text-align:right;font-variant-numeric:tabular-nums}.pprev .over{color:var(--red);font-weight:700}.pprev tfoot td{font-weight:700;border-bottom:0}
+.pwarn{margin:0;padding:8px 12px;border-radius:6px;background:var(--dirtyT);color:var(--dirty);font-size:13px;font-weight:600}.pwarn:empty{display:none}
 .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .mgrid div{background:var(--head);border-radius:6px;padding:8px 10px}.mgrid b{display:block;font-size:20px}.mgrid span{font-size:12px;color:var(--mute)}
 .mok{padding:8px 12px;border-radius:6px;font-weight:600;font-size:13px}.mok.good{background:var(--cleanT);color:var(--clean)}.mok.bad{background:var(--dirtyT);color:var(--dirty)}
@@ -636,7 +646,7 @@ tfoot td{background:var(--head);font-weight:700;border-bottom:0;font-variant-num
 <section id="v-staff" hidden>
   <div class="staffbar">
     <form id="addf"><input id="newhk" maxlength="40" placeholder="Add a housekeeper" aria-label="Housekeeper name" autocomplete="off" disabled><button class="fbtn pri" type="submit" disabled>Add</button></form>
-    <div class="auto"><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="fbtn" id="autob" disabled>Auto-assign floors</button><button type="button" class="fbtn" id="clrall" disabled>Clear all assignments</button></div><p id="autop">Splits departures, linen changes and dirty rooms that nobody has yet among the housekeepers, sharing them as equally as possible, with at most 2 floors per person.</p></div>
+    <div class="auto"><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="fbtn" id="autob" disabled>Auto-assign floors</button><button type="button" class="fbtn" id="clrall" disabled>Clear all assignments</button></div><p id="autop">Opens a plan for today: who is working, the most rooms per person and any dedicated floors. The other floors are shared as equally as possible, with at most 2 floors per person.</p></div>
   </div>
   <details class="rooms" id="timebox"><summary>Cleaning time per room type <small id="timen"></small></summary>
     <p>Hours per room as on the hotel's sheet (0,25 h = 15 min), the same for a departure (D) or a stayover (S); the reports show them in minutes. Every room type in the uploaded report is listed. The times start from the hotel's sheet (Single 0,25 · Twin 0,30 · Twin+K 0,36 · Twin+1 0,36 · Studio 0,58); change any of them and save.</p>
@@ -677,6 +687,7 @@ tfoot td{background:var(--head);font-weight:700;border-bottom:0;font-variant-num
 </style>
 <div class="bulk" id="bulk" role="region" aria-label="Assign selected rooms"><b id="bn"></b><select id="bwho" aria-label="Assign selected to"></select><button type="button" class="go" id="bgo">Assign</button><button type="button" class="cn" id="bclr">Cancel</button></div>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mbox"><h2 id="mt">Upload report</h2><div class="mb" id="mbody"></div><div class="mf" id="mfoot"></div></div></div>
+<div class="modal" id="pmodal" hidden role="dialog" aria-modal="true" aria-labelledby="pt"><div class="mbox pbox"><h2 id="pt">Plan today's team</h2><div class="mb" id="pbody"></div><div class="mf"><button type="button" class="fbtn" data-pl="cancel">Cancel</button><button type="button" class="fbtn pri" data-pl="go" id="pgo">Assign floors</button></div></div></div>
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" role="dialog" aria-hidden="true" aria-labelledby="dt"></aside>
 
@@ -868,7 +879,7 @@ function drawStaff(){
   const split='';
   return `<tr><td><b>Floor ${x.f}</b></td><td class="num"><b>${n}</b></td><td class="num">${x.need.filter(r=>r.da!=null).length}</td><td class="num">${x.need.filter(r=>act(r)==='Stayover with linen change').length}</td><td class="num">${x.need.filter(r=>r.hk==='Dirty'&&r.da==null).length}</td><td><select class="cs" data-floor="${x.f}" aria-label="Housekeeper for floor ${x.f}" ${dis}>${opt(f.hk,'Not assigned')}</select></td><td><select class="cs" data-floor2="${x.f}" aria-label="Second housekeeper for floor ${x.f}" ${dis||(!f.hk?'disabled':'')}>${opt(f.hk2,'None')}</select></td></tr>`}).join('')}</tbody></table>`:'<p class="sub">Upload a report to see the floors.</p>';
  const col=(id,name,list)=>{const n=list.length,dn=list.filter(r=>['Done','Inspected'].includes(asg(r)?.status)).length,ip=list.filter(r=>asg(r)?.status==='In progress').length,fls=id?Object.keys(FL).map(Number).filter(f=>flHK(f).includes(id)).sort((a,b)=>a-b):[],sh=id?list.reduce((s,r)=>s+1/(asg(r)?.hks.length||1),0):n;
-  return `<div class="col"><div class="colh"><div class="t">${id?av(id):''}${esc(name)}${id&&live()?`<button type="button" class="x" data-rm="${esc(id)}">Remove</button>`:''}</div>${id?`<div class="bar" role="img" aria-label="${dn} of ${n} done"><i style="width:${n?dn/n*100:0}%;background:var(--clean)"></i><i style="width:${n?ip/n*100:0}%;background:var(--prog)"></i></div>`:''}<small>${id?`${fls.length?'Floor'+(fls.length>1?'s ':' ')+fls.join(' and '):'No floor yet'} · `:''}${n} room${n===1?'':'s'}${id&&fls.some(f=>flHK(f).length>1)?' (shared floor)':''}${id&&sh>CAP?` <span class="over">(over ${CAP})</span>`:''}${id?` · ${dn} done · ${ip} in progress`:''}</small></div>
+  return `<div class="col"><div class="colh"><div class="t">${id?av(id):''}${esc(name)}${id&&live()?`<button type="button" class="x" data-rm="${esc(id)}">Remove</button>`:''}</div>${id?`<div class="bar" role="img" aria-label="${dn} of ${n} done"><i style="width:${n?dn/n*100:0}%;background:var(--clean)"></i><i style="width:${n?ip/n*100:0}%;background:var(--prog)"></i></div>`:''}<small>${id?`${fls.length?'Floor'+(fls.length>1?'s ':' ')+fls.join(' and '):'No floor yet'} · `:''}${n} room${n===1?'':'s'}${id&&fls.some(f=>flHK(f).length>1)?' (shared floor)':''}${id&&sh>capNow()?` <span class="over">(over ${capNow()})</span>`:''}${id?` · ${dn} done · ${ip} in progress`:''}</small></div>
   <div class="colb">${list.sort((a,b)=>a.room-b.room).map(r=>`<button type="button" class="it" data-r="${r.room}"><b>${r.room}</b><span class="sub">${esc(act(r)||r.occ)}</span>${chip(id?(asg(r).status==='In progress'?'In progress':asg(r).status):cur(r))}</button>`).join('')||'<p class="sub" style="padding:8px">Nothing assigned.</p>'}</div></div>`};
  $('cols').innerHTML=HK.map(h=>col(h.id,h.name,R.filter(r=>asg(r)?.hks.includes(h.id)))).join('')+(unf.length?col('','Not assigned',R.filter(r=>needs(r)&&!asg(r))):'');
 }
@@ -996,7 +1007,7 @@ function equalPlan(todo){const K=HK.length,n=todo.length;
   const pick=(under.length?under:ok).slice().sort((a,b)=>(fl[b.id].has(r.floor)-fl[a.id].has(r.floor))||near(a,r.floor)-near(b,r.floor)||load[a.id]-load[b.id])[0];
   if(!pick){left.push(r.room);continue}load[pick.id]++;fl[pick.id].add(r.floor);plan.push([r.room,pick.id])}
  return {plan,left}}
-function floorPlan2(fl,K){const F=fl.length,w=fl.map(x=>x.need.length);if(!F||!K)return null;
+function floorPlan2(fl,K,P=HK){const F=fl.length,w=fl.map(x=>x.need.length);if(!F||!K)return null;
  const opts=[];for(let i=0;i<F;i++){opts.push([i]);for(let j=i+1;j<F&&j<i+MAXF;j++)opts.push([i,j])}
  let best=null,count=0;const pick=[];
  const score=()=>{const ppl=Array(F).fill(0);for(const o of pick)for(const i of o)ppl[i]++;if(ppl.some(c=>c<1||c>2))return;
@@ -1008,20 +1019,54 @@ function floorPlan2(fl,K){const F=fl.length,w=fl.map(x=>x.need.length);if(!F||!K
   const g=[];const per=Math.ceil(F/K);for(let i=0;i<F;i+=per)g.push([...Array(Math.min(per,F-i)).keys()].map(x=>x+i));best={pick:g,loads:g.map(o=>o.reduce((s,i)=>s+w[i],0))}}
  const order=best.pick.map((o,k)=>({o,k,l:best.loads[k]})).sort((a,b)=>a.o[0]-b.o[0]||a.o.length-b.o.length);
  const plan=fl.map(x=>({f:x.f,hk:'',hk2:''}));
- order.forEach(({o},p)=>{const id=HK[p].id;for(const i of o){if(!plan[i].hk)plan[i].hk=id;else plan[i].hk2=id}});
- return {plan,loads:order.map(({l},p)=>({n:HK[p].name,c:Math.round(l*10)/10}))}}
+ order.forEach(({o},p)=>{const id=P[p].id;for(const i of o){if(!plan[i].hk)plan[i].hk=id;else plan[i].hk2=id}});
+ return {plan,loads:order.map(({l},p)=>({n:P[p].name,c:Math.round(l*10)/10}))}}
 $('floors').addEventListener('change',e=>{const t=e.target,cur=f=>FL[f]||{};
  if(t.dataset.floor){const f=+t.dataset.floor,c=cur(f);setFloor(f,t.value,t.value?c.hk2:'',null)}
  else if(t.dataset.floor2){const f=+t.dataset.floor2,c=cur(f);setFloor(f,c.hk,t.value,null)}
  else if(t.dataset.n1){const f=+t.dataset.n1,c=cur(f),n=flNeed(f).length;let v=Math.round(+t.value);if(!Number.isFinite(v))return;v=Math.max(0,Math.min(n,v));setFloor(f,c.hk,c.hk2,v)}});
-$('autob').addEventListener('click',async()=>{const b=$('autob');const fl=floorList().filter(x=>x.need.length);if(!fl.length||!HK.length)return;
- if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent=`Share ${fl.length} floors among ${HK.length} housekeepers?`;setTimeout(()=>{if(b.dataset.sure==='1'){b.dataset.sure='';b.textContent='Auto-assign floors'}},5000);return}
- b.dataset.sure='';b.textContent='Auto-assign floors';
- const res=floorPlan2(fl,HK.length);if(!res){status('Could not find a split. Assign the floors by hand.');return}status('Saving…');
- await Promise.all(Object.keys(FL).filter(f=>!res.plan.some(p=>p.f===+f)).map(f=>db.doc('floors/'+f).delete().catch(()=>{})));
- await Promise.all(res.plan.map(p=>setFloor(p.f,p.hk,p.hk2,null)));
- const over=res.loads.filter(x=>x.c>CAP);
- status(over.length?`Saved. ${over.map(x=>`${x.n} has about ${x.c} rooms`).join('; ')}: more than ${CAP}.`:SAVED_TXT(),!over.length)});
+/* Plan today's team: who is working, the most rooms per person, and any dedicated floors; then the floors are shared */
+let PLAN={work:null,cap:CAP,ded:{}};try{const x=JSON.parse(localStorage.getItem('gsHKplan')||'null');if(x&&typeof x==='object')PLAN={work:Array.isArray(x.work)?x.work:null,cap:Number.isInteger(x.cap)&&x.cap>0&&x.cap<100?x.cap:CAP,ded:x.ded&&typeof x.ded==='object'?x.ded:{}}}catch(e){}
+function capNow(){return PLAN.cap||CAP}
+let planLast=null;
+function planCalc(){const work=HK.filter(h=>!PLAN.work||PLAN.work.includes(h.id)),fl=floorList().filter(x=>x.need.length),warn=[];
+ const byF={};work.forEach(h=>{const f=+PLAN.ded[h.id];if(f&&fl.some(x=>x.f===f))(byF[f]=byF[f]||[]).push(h)});
+ for(const f in byF)if(byF[f].length>2){warn.push(`Floor ${f}: at most 2 people can share a floor, so ${byF[f].slice(2).map(h=>h.name).join(', ')} will share the other floors.`);byF[f]=byF[f].slice(0,2)}
+ const dedIds=new Set(Object.values(byF).flat().map(h=>h.id)),restF=fl.filter(x=>!byF[x.f]),restP=work.filter(h=>!dedIds.has(h.id));
+ const plan=fl.map(x=>({f:x.f,hk:byF[x.f]?.[0]?.id||'',hk2:byF[x.f]?.[1]?.id||''}));
+ if(restF.length&&restP.length){const r=floorPlan2(restF,restP.length,restP);if(r)r.plan.forEach(q=>{const p=plan.find(z=>z.f===q.f);p.hk=q.hk;p.hk2=q.hk2})}
+ if(restF.length&&!restP.length)warn.push(`${restF.map(x=>'Floor '+x.f).join(', ')} ${restF.length>1?'have':'has'} nobody: everyone working has a dedicated floor.`);
+ const rows=work.map(h=>{let n=0,m=0;const fs=[];plan.forEach(p=>{const ids=[p.hk,p.hk2].filter(Boolean);if(!ids.includes(h.id))return;const x=fl.find(z=>z.f===p.f);n+=x.need.length/ids.length;m+=minsSum(x.need)/ids.length;fs.push('Floor '+p.f+(ids.length>1?' (shared)':''))});return {h,fs,n,m,ded:dedIds.has(h.id)}});
+ rows.filter(r=>!r.fs.length).forEach(r=>warn.push(`${r.h.name} has no floor today: there are more people than floors to share.`));
+ rows.filter(r=>r.n>capNow()+.01).forEach(r=>warn.push(`${r.h.name} would have about ${Math.round(r.n)} rooms, more than ${capNow()}.`));
+ return {work,fl,plan,rows,warn}}
+function drawPlan(){const fl=floorList().filter(x=>x.need.length),tc=fl.reduce((s,x)=>s+x.need.length,0),wk=HK.filter(h=>!PLAN.work||PLAN.work.includes(h.id)),even=wk.length?Math.ceil(tc/wk.length):0;
+ const c=planCalc();planLast=c;
+ $('pbody').innerHTML=`<p class="ph" style="margin:0;font-size:14px"><b style="color:var(--ink)">${tc} rooms to clean</b> on ${fl.length} floor${fl.length===1?'':'s'} · about ${hm(minsSum(fl.flatMap(x=>x.need)))} in total</p>
+ <fieldset><legend>Who is working today? <small id="pwn">${wk.length} working</small></legend><div class="pchips">${HK.map(h=>`<label><input type="checkbox" data-w="${esc(h.id)}" ${wk.includes(h)?'checked':''}>${av(h.id)}${esc(h.name)}</label>`).join('')||'<p class="ph">Add housekeepers on the Housekeepers tab first.</p>'}</div></fieldset>
+ <fieldset><legend>Rooms per person</legend><div class="pcap"><label for="pcap" style="font-size:14px">At most</label><input id="pcap" type="number" min="1" max="99" inputmode="numeric" value="${capNow()}"><span class="ph">rooms each${wk.length?` · an even split is about <b>${even}</b> rooms and ${hm(minsSum(fl.flatMap(x=>x.need))/wk.length)} per person`:''}</span></div></fieldset>
+ <fieldset><legend>Dedicated floors <small>optional: pin someone to a floor; everyone else shares the rest</small></legend><div class="pded">${wk.map(h=>`<label><span>${av(h.id)} ${esc(h.name)}</span><select data-d="${esc(h.id)}" aria-label="Dedicated floor for ${esc(h.name)}"><option value="">Any floor</option>${fl.map(x=>`<option value="${x.f}" ${+PLAN.ded[h.id]===x.f?'selected':''}>Floor ${x.f} · ${x.need.length} rooms</option>`).join('')}</select></label>`).join('')||'<p class="ph">Tick who is working first.</p>'}</div></fieldset>
+ <fieldset><legend>Plan</legend><table class="pprev"><thead><tr><th>Housekeeper</th><th>Floors</th><th class="num">Rooms</th><th class="num">Est. time</th></tr></thead><tbody>${c.rows.map(r=>`<tr><td>${av(r.h.id)} ${esc(r.h.name)}${r.ded?' <small class="ph">dedicated</small>':''}</td><td>${r.fs.join(', ')||'—'}</td><td class="num ${r.n>capNow()+.01?'over':''}">${Math.round(r.n*10)/10}</td><td class="num">${hm(r.m)}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td><td></td><td class="num">${tc}</td><td class="num">${hm(minsSum(fl.flatMap(x=>x.need)))}</td></tr></tfoot></table></fieldset>
+ <p class="pwarn" role="status">${c.warn.map(esc).join('<br>')}</p>`;
+ $('pgo').disabled=!c.work.length||!fl.length||!db||!canWrite}
+let planBack=null;
+function openPlan(){if(!R.length||!HK.length)return;planBack=document.activeElement;drawPlan();$('pmodal').hidden=false;setTimeout(()=>($('pbody').querySelector('input')||$('pgo')).focus(),30)}
+function closePlan(){$('pmodal').hidden=true;planBack?.focus?.()}
+const savePlan=()=>{try{localStorage.setItem('gsHKplan',JSON.stringify(PLAN))}catch(e){}};
+$('pbody').addEventListener('change',e=>{const i=e.target;
+ if(i.dataset.w){const ids=[...$('pbody').querySelectorAll('[data-w]')].filter(x=>x.checked).map(x=>x.dataset.w);PLAN.work=ids}
+ else if(i.dataset.d!==undefined){if(i.value)PLAN.ded[i.dataset.d]=+i.value;else delete PLAN.ded[i.dataset.d]}
+ else if(i.id==='pcap'){const v=Math.round(+i.value);if(v>0&&v<100)PLAN.cap=v}
+ savePlan();const f=i.id||i.dataset.w||i.dataset.d;drawPlan();const back=$('pbody').querySelector(i.id?'#'+i.id:i.dataset.w?`[data-w="${CSS.escape(i.dataset.w)}"]`:`[data-d="${CSS.escape(i.dataset.d)}"]`);back&&back.focus()});
+$('pmodal').addEventListener('click',async e=>{const b=e.target.closest('[data-pl]');if(!b){if(e.target.id==='pmodal')closePlan();return}
+ if(b.dataset.pl==='cancel')return closePlan();
+ const c=planLast||planCalc();if(!c.work.length||!db||!canWrite)return;b.disabled=true;status('Saving…');
+ try{await Promise.all(Object.keys(FL).filter(f=>!c.plan.some(p=>p.f===+f&&(p.hk||p.hk2))).map(f=>db.doc('floors/'+f).delete().catch(()=>{})));
+  await Promise.all(c.plan.filter(p=>p.hk||p.hk2).map(p=>setFloor(p.f,p.hk||p.hk2,p.hk?p.hk2:'',null)));
+  closePlan();const over=c.rows.filter(r=>r.n>capNow()+.01);status(over.length?`Saved. ${over.map(r=>`${r.h.name} has about ${Math.round(r.n)} rooms`).join('; ')}: more than ${capNow()}.`:`Saved: ${c.work.length} working, at most ${capNow()} rooms each.`,!over.length)}
+ catch(err){status('Could not save: '+(err&&err.message||'not allowed'))}finally{b.disabled=false}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('pmodal').hidden){e.preventDefault();closePlan()}});
+$('autob').addEventListener('click',()=>openPlan());
 $('clrall').addEventListener('click',async()=>{const b=$('clrall'),n=Object.keys(FL).length+Object.keys(AS).length;if(!n)return;
  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent=`Clear ${Object.keys(FL).length} floor assignments and task progress?`;setTimeout(()=>{if(b.dataset.sure==='1'){b.dataset.sure='';b.textContent='Clear all assignments'}},5000);return}
  b.dataset.sure='';b.textContent='Clear all assignments';status('Saving…');await Promise.all([...Object.keys(FL).map(k=>db.doc('floors/'+k).delete().catch(()=>{})),...Object.keys(AS).map(k=>db.doc('assign/'+k).delete().catch(()=>{}))]);status(SAVED_TXT(),1)});
@@ -1134,7 +1179,7 @@ $('modal').addEventListener('click',async e=>{const b=e.target.closest('[data-m]
  if(b.dataset.m==='load'&&pending){const p=pending,clr=$('mclr')?.checked,at=Date.now();b.disabled=true;b.textContent='Loading…';
   try{if(db&&canWrite){if(clr)await Promise.all([...Object.keys(FL).map(k=>db.doc('floors/'+k).delete().catch(()=>{})),...Object.keys(AS).map(k=>db.doc('assign/'+k).delete().catch(()=>{}))]);
      await db.doc('report/current').set({date:p.date,file:String(p.file).slice(0,200),at,json:JSON.stringify(p.rooms)})}
-   applyReport({date:p.date,file:p.file,at,rooms:p.rooms});pending=null;closeM();status(db&&canWrite?(MODE==='local'?'Report loaded and saved in this browser':'Report loaded for everyone with access'):'Report loaded in this browser only',1)}
+   applyReport({date:p.date,file:p.file,at,rooms:p.rooms});pending=null;closeM();if(HK.length&&db&&canWrite)setTimeout(openPlan,350);status(db&&canWrite?(MODE==='local'?'Report loaded and saved in this browser':'Report loaded for everyone with access'):'Report loaded in this browser only',1)}
   catch(err){b.disabled=false;b.textContent='Load report';$('mbody').insertAdjacentHTML('beforeend',`<p class="mok bad">Could not save: ${esc(err&&err.message||'not allowed')}</p>`)}}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modal').hidden){pending=null;closeM()}});
 const validRows=a=>Array.isArray(a)&&a.length>0&&a.length<3000&&a.every(r=>Array.isArray(r)&&r.length===24&&Number.isInteger(r[0])&&Number.isInteger(r[1]));
