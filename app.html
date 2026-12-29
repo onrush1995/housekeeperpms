@@ -436,10 +436,13 @@ body.ed-on .mok.good{color:var(--green);border-color:var(--green);background:var
 body.ed-on .ch.c-Clean{border-color:color-mix(in srgb,var(--green) 45%,transparent)}
 /* header actions as clear buttons */
 body.ed-on .crumb{align-items:center;grid-template-columns:minmax(120px,.6fr) minmax(0,1fr) auto}
-@media(max-width:1180px) and (min-width:901px){body.ed-on .crumb{grid-template-columns:minmax(0,1fr) auto}body.ed-on .crumb h1{grid-column:1;grid-row:1}body.ed-on .crumb .rinfo{grid-column:1;grid-row:2}body.ed-on .crumb .sync{grid-column:1;grid-row:3}body.ed-on .crumb .acts{grid-column:2;grid-row:1/span 3}}
-body.ed-on .crumb h1{font-size:14px;color:var(--mute)}
-body.ed-on .crumb .rinfo{font-size:14px;color:var(--mute)}
-body.ed-on .crumb .sync{font-size:14px}
+@media(max-width:1180px) and (min-width:901px){body.ed-on .crumb{grid-template-columns:minmax(140px,.5fr) minmax(0,1fr)}body.ed-on .crumb h1{grid-column:1;grid-row:1/span 2}body.ed-on .crumb .rinfo{grid-column:2;grid-row:1}body.ed-on .crumb .sync{grid-column:2;grid-row:2}body.ed-on .crumb .acts{grid-column:1/-1;grid-row:3;justify-content:flex-start;margin-top:10px}}
+body.ed-on .crumb h1{font-size:20px;font-weight:600;color:var(--ink);letter-spacing:-.01em;align-self:center}
+body.ed-on .crumb .rinfo{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--mute)}
+body.ed-on .crumb .rdate{font-size:17px;font-weight:600;color:var(--ink);letter-spacing:-.01em;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+body.ed-on .crumb .rmeta{font-size:13.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+body.ed-on .crumb .rold{display:inline-flex;align-items:center;min-height:24px;padding:0 10px;border:1px solid var(--red);border-radius:999px;color:var(--red);font-size:12.5px;font-weight:600;letter-spacing:0}
+body.ed-on .crumb .sync{font-size:13px;font-weight:400;color:var(--mute);margin-top:4px}
 body.ed-on .crumb .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;align-self:center}
 body.ed-on .crumb .acts:has(#dlb1:not([hidden]))::before{content:none}
 body.ed-on .crumb #dlb1:not([hidden])::after,body.ed-on .crumb #dlb:not([hidden])::after{content:none}
@@ -453,7 +456,7 @@ body.ed-on .crumb .acts .fbtn.pri:hover:not(:disabled){background:var(--red);bor
 body.ed-on .crumb .acts .fbtn:focus-visible{outline:2px solid var(--y);outline-offset:3px}
 body.ed-on .crumb .acts .fbtn:disabled{opacity:.55;cursor:progress}
 @media(max-width:900px){body.ed-on .crumb{grid-template-columns:minmax(0,1fr)}body.ed-on .crumb h1,body.ed-on .crumb .rinfo,body.ed-on .crumb .sync,body.ed-on .crumb .acts{grid-column:1;grid-row:auto}body.ed-on .crumb .acts{justify-content:flex-start;margin-top:6px}}
-@media(max-width:520px){body.ed-on .crumb .acts .fbtn{flex:1 1 100%;justify-content:center}}
+@media(max-width:520px){body.ed-on .crumb .acts .fbtn,body.ed-on .crumb .acts .fbtn.pri{flex:1 1 100%;justify-content:center}body.ed-on .crumb .acts #upb{order:-1}}
 </style>
 </head>
 <body>
@@ -776,7 +779,9 @@ function setupReport(){
  $('srcnote').textContent=R.length?`Source: Clock PMS+ housekeeping export for ${fd(REPORT_DATE)}.`:'Source: Clock PMS+ housekeeping export.';
  if(!R.length)$('hdate').textContent='Housekeeping';
 
- $('rinfo').textContent=!R.length?'No report loaded yet':`Report ${longDate(REPORT_DATE)} · ${R.length} rooms`+(REPORT_META.at?` · uploaded ${new Date(REPORT_META.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`:'');
+ {const _n=new Date(),today=`${_n.getFullYear()}-${String(_n.getMonth()+1).padStart(2,'0')}-${String(_n.getDate()).padStart(2,'0')}`,up=REPORT_META.at?new Date(REPORT_META.at):null;
+  $('rinfo').innerHTML=!R.length?'<b class="rdate">No report loaded yet</b><span class="rmeta">Upload this morning’s Clock PMS+ report to start.</span>'
+   :`<b class="rdate">${esc(longDate(REPORT_DATE))}${REPORT_DATE!==today?` <span class="rold" title="The board shows the report for ${esc(longDate(REPORT_DATE))}. Upload today’s report to plan today.">${REPORT_DATE<today?'Not today’s report':'Future date'}</span>`:''}</b><span class="rmeta">${R.length} rooms${up?` · uploaded ${up.toLocaleDateString('en-GB',{day:'numeric',month:'short'})} at ${up.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}`:''}</span>`}
  R.forEach(r=>r._h=[r.room,r.occ,r.type,r.hk,r.detail,r.note,r.guests,r.bk,r.company,r.instr,r.ref].join(' ').toLowerCase());
  ['type','sec','act'].forEach(k=>{if(S[k]&&![...$({type:'fType',sec:'fSec',act:'fAct'}[k]).options].some(o=>o.value===S[k]))S[k]=''});
 }
